@@ -2,8 +2,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app.auth.rutas import router as auth_router
 from app.config import settings
 from app.database import engine
+from app.estudiantes.rutas import router as estudiantes_router
+from app.faltas.rutas import faltas_router, permisos_router
 
 app = FastAPI(
     title="Beca Alimentaria API",
@@ -20,6 +23,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth_router)
+app.include_router(estudiantes_router)
+app.include_router(faltas_router)
+app.include_router(permisos_router)
 
 
 @app.get("/")
