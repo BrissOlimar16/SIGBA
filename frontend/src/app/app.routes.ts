@@ -37,7 +37,7 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'alumnos/:matricula',
+        path: 'alumnos/:id',
         title: 'Detalle de alumno · SIGBA',
         loadComponent: () =>
           import('./caracteristicas/alumnos/detalle-alumno.pagina').then(
@@ -83,10 +83,9 @@ export const routes: Routes = [
         path: 'justificaciones',
         title: 'Justificaciones · SIGBA',
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
+          import('./caracteristicas/genericas/justificaciones.pagina').then(
+            (modulo) => modulo.JustificacionesPagina,
           ),
-        data: { pagina: 'Justificaciones' },
       },
       {
         path: 'calendario',
