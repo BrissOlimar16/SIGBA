@@ -136,10 +136,10 @@
       </div>
     </app-panel>
 
-    <app-panel [titulo]="MENSAJES.configuracion.parametros" [subtitulo]="MENSAJES.fecha">
+    <app-panel [titulo]="MENSAJES.configuracion.parametros" [subtitulo]="MENSAJES.periodoPendiente">
       <div class="space-y-3 p-5 text-sm text-texto-suave">
         <p>110742 · {{ MENSAJES.universidad }}</p>
-        <p>{{ MENSAJES.version }}</p>
+        <p>{{ appVersion }}</p>
         @if (guardado()) {
           <p class="rounded-lg bg-exito-tinte p-3 font-semibold text-exito-texto" role="status">
             {{ MENSAJES.configuracion.guardado }}

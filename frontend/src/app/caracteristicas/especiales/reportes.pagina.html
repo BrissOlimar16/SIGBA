@@ -1,5 +1,5 @@
 <div class="space-y-5">
-  <app-panel [titulo]="MENSAJES.reportes.aplicarFiltros" [subtitulo]="MENSAJES.periodo">
+  <app-panel [titulo]="MENSAJES.reportes.aplicarFiltros" [subtitulo]="MENSAJES.periodoPendiente">
     <div accion>
       <app-boton (activar)="descargar()"
         ><app-icono nombre="descargar" [tamano]="16" />{{
@@ -76,7 +76,7 @@
       </div>
     </app-panel>
 
-    <app-panel [titulo]="MENSAJES.reportes.descargas" [subtitulo]="MENSAJES.fecha">
+    <app-panel [titulo]="MENSAJES.reportes.descargas" [subtitulo]="MENSAJES.periodoPendiente">
       <div class="space-y-3 p-5">
         <app-boton variante="secundario" clase="w-full justify-start" (activar)="descargar()">
           <app-icono nombre="descargar" [tamano]="16" />{{ MENSAJES.reportes.pdf }}

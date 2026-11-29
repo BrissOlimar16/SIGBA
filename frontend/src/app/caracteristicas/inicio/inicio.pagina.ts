@@ -1,15 +1,15 @@
-import { Component, computed, signal } from '@angular/core';
-import { BotonComponent } from '../../compartido/interfaz/boton';
-import { DistintivoEstadoComponent } from '../../compartido/interfaz/distintivo-estado';
-import { IconoComponent } from '../../nucleo/iconos/icono';
-import { PanelComponent } from '../../compartido/interfaz/panel';
-import { TarjetaMetricaComponent } from '../../compartido/interfaz/tarjeta-metrica';
-import { ENTREGAS_COMIDA, ENTREGAS_DESAYUNO, METRICAS } from '../../nucleo/datos';
-import { MENSAJES } from '../../nucleo/mensajes.es';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { BotonComponent } from '@compartido/interfaz/boton';
+import { DistintivoEstadoComponent } from '@compartido/interfaz/distintivo-estado';
+import { IconoComponent } from '@nucleo/iconos/icono';
+import { PanelComponent } from '@compartido/interfaz/panel';
+import { TarjetaMetricaComponent } from '@compartido/interfaz/tarjeta-metrica';
+import { ENTREGAS_COMIDA, ENTREGAS_DESAYUNO, METRICAS } from '@nucleo/datos';
+import { MENSAJES } from '@nucleo/mensajes.es';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-inicio-pagina',
-  standalone: true,
   imports: [
     BotonComponent,
     DistintivoEstadoComponent,

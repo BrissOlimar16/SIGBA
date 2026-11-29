@@ -1,15 +1,15 @@
-import { Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconoComponent } from '../../nucleo/iconos/icono';
-import { MENSAJES } from '../../nucleo/mensajes.es';
-import { EstadoTerminal } from '../../nucleo/modelos';
-import { BotonComponent } from '../../compartido/interfaz/boton';
+import { IconoComponent } from '@nucleo/iconos/icono';
+import { MENSAJES } from '@nucleo/mensajes.es';
+import { EstadoTerminal } from '@nucleo/modelos';
+import { BotonComponent } from '@compartido/interfaz/boton';
 
 type ClaveEstado = EstadoTerminal['clave'];
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-terminal-pagina',
-  standalone: true,
   imports: [RouterLink, IconoComponent, BotonComponent],
   templateUrl: './terminal.pagina.html',
 })

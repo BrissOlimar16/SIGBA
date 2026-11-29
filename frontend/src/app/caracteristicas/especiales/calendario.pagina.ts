@@ -1,14 +1,14 @@
-import { Component, signal } from '@angular/core';
-import { BotonComponent } from '../../compartido/interfaz/boton';
-import { IconoComponent } from '../../nucleo/iconos/icono';
-import { PanelComponent } from '../../compartido/interfaz/panel';
-import { MENSAJES } from '../../nucleo/mensajes.es';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { BotonComponent } from '@compartido/interfaz/boton';
+import { IconoComponent } from '@nucleo/iconos/icono';
+import { PanelComponent } from '@compartido/interfaz/panel';
+import { MENSAJES } from '@nucleo/mensajes.es';
 
 type MarcaCalendario = 'inhabil' | 'vacaciones' | 'suspension' | 'contingencia';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-calendario-pagina',
-  standalone: true,
   imports: [BotonComponent, IconoComponent, PanelComponent],
   templateUrl: './calendario.pagina.html',
 })

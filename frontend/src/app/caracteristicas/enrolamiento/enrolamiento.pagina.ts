@@ -1,13 +1,13 @@
-import { Component, computed, signal } from '@angular/core';
-import { BotonComponent } from '../../compartido/interfaz/boton';
-import { DistintivoEstadoComponent } from '../../compartido/interfaz/distintivo-estado';
-import { IconoComponent } from '../../nucleo/iconos/icono';
-import { PanelComponent } from '../../compartido/interfaz/panel';
-import { MENSAJES } from '../../nucleo/mensajes.es';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { BotonComponent } from '@compartido/interfaz/boton';
+import { DistintivoEstadoComponent } from '@compartido/interfaz/distintivo-estado';
+import { IconoComponent } from '@nucleo/iconos/icono';
+import { PanelComponent } from '@compartido/interfaz/panel';
+import { MENSAJES } from '@nucleo/mensajes.es';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-enrolamiento-pagina',
-  standalone: true,
   imports: [BotonComponent, DistintivoEstadoComponent, IconoComponent, PanelComponent],
   templateUrl: './enrolamiento.pagina.html',
 })

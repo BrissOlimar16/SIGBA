@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TerminalPagina } from './terminal.pagina';
-import { MENSAJES } from '../../nucleo/mensajes.es';
+import { MENSAJES } from '@nucleo/mensajes.es';
 
 describe('TerminalPagina', () => {
   beforeEach(async () => {
