@@ -78,12 +78,20 @@ def permiso_setup(db):
         fecha_fin=date.today() + timedelta(days=30),
     )
     estudiante = modelos.Estudiante(matricula=f"M{sufijo}", nombres="Estudiante Prueba")
-    tipo_servicio = modelos.TipoServicio(
-        nombre=modelos.NombreServicio.comida,
-        hora_inicio=time(13, 0),
-        hora_fin=time(15, 30),
+    tipo_servicio = (
+        db.query(modelos.TipoServicio)
+        .filter(modelos.TipoServicio.nombre == modelos.NombreServicio.comida)
+        .first()
     )
-    db.add_all([cafeteria, periodo, estudiante, tipo_servicio])
+    if tipo_servicio is None:
+        tipo_servicio = modelos.TipoServicio(
+            nombre=modelos.NombreServicio.comida,
+            hora_inicio=time(13, 0),
+            hora_fin=time(15, 30),
+        )
+        db.add(tipo_servicio)
+
+    db.add_all([cafeteria, periodo, estudiante])
     db.flush()
 
     beca = modelos.Beca(
