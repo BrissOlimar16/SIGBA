@@ -4,19 +4,19 @@
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
 
-  --color-primario: #c1121f;
-  --color-primario-oscuro: #780000;
-  --color-primario-tinte: #fcebeb;
-  --color-acento: #669bbc;
-  --color-acento-tinte: #edf4f8;
-  --color-acento-texto: #003049;
-
-  --color-fondo: #fdf0d5;
+  --color-primario: #79170f;
+  --color-primario-oscuro: #5a100a;
+  --color-primario-tinte: #f8ecea;
+  --color-acento: #c9972b;
+  --color-acento-tinte: #fbf3df;
+  --color-acento-texto: #7a5600;
+  
+  --color-fondo: #faf7f5;
   --color-superficie: #ffffff;
-  --color-texto: #0f1a24;
-  --color-texto-suave: #4e5a65;
-  --color-borde: #e9dec6;
-  --color-borde-control: #988e7a;
+  --color-texto: #2b2523;
+  --color-texto-suave: #6b625e;
+  --color-borde: #e4dbd7;
+  --color-borde-control: #8a7f7a;
 
   --color-exito: #1b7f3b;
   --color-exito-tinte: #e6f4ea;
