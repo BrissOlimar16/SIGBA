@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.modelos import (
     EstatusBeca,
+    EstatusLista,
     EstatusPermiso,
     NombreServicio,
     OrigenRegistro,
@@ -85,6 +86,22 @@ class EstudianteOut(BaseModel):
     activo: bool
 
 
+class ConsentimientoCreate(BaseModel):
+    aceptado: bool = True
+    version_politica: str = Field(default="v1", min_length=1, max_length=20)
+
+
+class ConsentimientoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    estudiante_id: int
+    aceptado: bool
+    fecha_aceptacion: datetime | None
+    version_politica: str
+    creado_en: datetime
+
+
 class EstudianteExternoOut(BaseModel):
     matricula: str
     nombres: str
@@ -99,6 +116,79 @@ class BecaCreate(BaseModel):
     periodo_id: int
     cafeteria_id: int
     estatus: EstatusBeca = EstatusBeca.activa
+
+
+class CafeteriaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    activa: bool
+
+
+class PeriodoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    fecha_inicio: date
+    fecha_fin: date
+    max_faltas: int
+    umbral_alerta: int
+    activo: bool
+
+
+class PeriodoCafeteriaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    periodo_id: int
+    cafeteria_id: int
+    cupo: int
+
+
+class CupoUpdate(BaseModel):
+    cupo: int = Field(ge=0, le=10000)
+
+
+class BecaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    estudiante_id: int
+    periodo_id: int
+    cafeteria_id: int
+    estatus: EstatusBeca
+    fecha_activacion: datetime | None
+    fecha_cancelacion: datetime | None
+    motivo: str | None
+
+
+class ListaEsperaCreate(BaseModel):
+    periodo_id: int
+    nombres: str = Field(min_length=1, max_length=200)
+    apellidos: str = Field(default="", max_length=200)
+    matricula: str | None = Field(default=None, max_length=40)
+    contacto: str | None = Field(default=None, max_length=200)
+    posicion: int = Field(default=0, ge=0)
+
+
+class ListaEsperaUpdate(BaseModel):
+    posicion: int | None = Field(default=None, ge=0)
+    estatus: EstatusLista | None = None
+
+
+class ListaEsperaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    periodo_id: int
+    nombres: str
+    apellidos: str
+    matricula: str | None
+    contacto: str | None
+    posicion: int
+    estatus: EstatusLista
+    creado_en: datetime
 
 
 class FaltaOut(BaseModel):

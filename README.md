@@ -40,6 +40,8 @@ Endpoints de alumnos (loguearse primero con `POST /api/auth/login` y enviar el t
 - `POST /api/estudiantes/{id}/credenciales`: reemplaza la credencial y conserva el historial.
 - `GET /api/estudiantes/externos`: búsqueda en el snapshot universitario.
 - `POST /api/estudiantes/importar?matricula=...`: importa un alumno del snapshot.
+- `POST /api/estudiantes/{id}/consentimiento`: registra o actualiza el consentimiento biométrico de la política indicada.
+- `GET /api/estudiantes/{id}/consentimiento`: consulta el último consentimiento registrado.
 
 Snapshot universitario:
 
@@ -49,6 +51,17 @@ Snapshot universitario:
    `docker compose exec -T -w /app backend env PYTHONPATH=/app python scripts/importar_csv_universidad.py`.
 4. Probar `GET /api/estudiantes/externos?matricula=0001_25` y
    `POST /api/estudiantes/importar?matricula=0001_25`.
+
+Catálogos, cupo y becas:
+
+- `GET /api/cafeterias` y `GET /api/periodos`: catálogos activos.
+- `GET /api/periodos/{id}/cafeterias`: configuración de cupos por periodo.
+- `PATCH /api/periodos/{periodo_id}/cafeterias/{cafeteria_id}/cupo`: actualiza el cupo con auditoría.
+- `POST /api/becas`: alta de beca; si no hay cupo, crea una entrada en lista de espera y responde `409` con `{ "mensaje": "Cupo lleno", "lista_espera_id": ... }`.
+- `GET /api/becas`: consulta con filtros `periodo_id`, `cafeteria_id` y `estatus`.
+- `POST /api/lista-espera`, `GET /api/lista-espera` y `PATCH /api/lista-espera/{id}`: gestión de lista de espera.
+
+El cupo ocupado cuenta becas `activa` y `pendiente_baja`; las becas `cancelada` y `finalizada` liberan el lugar.
 
 Pruebas:
 

@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.auth.rutas import router as auth_router
+from app.becas.rutas import router as becas_router
+from app.catalogos.rutas import router as catalogos_router
 from app.config import settings
 from app.database import engine
 from app.estudiantes.rutas import router as estudiantes_router
@@ -26,6 +28,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(estudiantes_router)
+app.include_router(catalogos_router)
+app.include_router(becas_router)
 app.include_router(faltas_router)
 app.include_router(permisos_router)
 

@@ -9,6 +9,8 @@ from app.database import get_db
 from app.dependencias import require_roles
 from app.esquemas import (
     BajaRequest,
+    ConsentimientoCreate,
+    ConsentimientoOut,
     CredencialCreate,
     EstudianteCreate,
     EstudianteExternoOut,
@@ -272,3 +274,64 @@ def registrar_credencial(
     )
     db.commit()
     return estudiante
+
+
+@router.post("/{estudiante_id}/consentimiento", response_model=ConsentimientoOut)
+def registrar_consentimiento(
+    estudiante_id: int,
+    datos: ConsentimientoCreate,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
+) -> modelos.Consentimiento:
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    if estudiante is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+
+    consentimiento = (
+        db.query(modelos.Consentimiento)
+        .filter(
+            modelos.Consentimiento.estudiante_id == estudiante_id,
+            modelos.Consentimiento.version_politica == datos.version_politica,
+        )
+        .first()
+    )
+    if consentimiento is None:
+        consentimiento = modelos.Consentimiento(
+            estudiante_id=estudiante_id,
+            version_politica=datos.version_politica,
+        )
+        db.add(consentimiento)
+
+    consentimiento.aceptado = datos.aceptado
+    consentimiento.fecha_aceptacion = datetime.now(UTC) if datos.aceptado else None
+    db.flush()
+    _audit(
+        db,
+        usuario.id,
+        "consentimiento",
+        estudiante.id,
+        {"aceptado": datos.aceptado, "version": datos.version_politica},
+    )
+    db.commit()
+    return consentimiento
+
+
+@router.get("/{estudiante_id}/consentimiento", response_model=ConsentimientoOut)
+def obtener_consentimiento(
+    estudiante_id: int,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
+) -> modelos.Consentimiento:
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    if estudiante is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+
+    consentimiento = (
+        db.query(modelos.Consentimiento)
+        .filter(modelos.Consentimiento.estudiante_id == estudiante_id)
+        .order_by(modelos.Consentimiento.id.desc())
+        .first()
+    )
+    if consentimiento is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consentimiento no encontrado")
+    return consentimiento

@@ -501,3 +501,29 @@ class RefreshToken(Base):
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class Consentimiento(Base):
+    __tablename__ = "consentimientos"
+    __table_args__ = (
+        UniqueConstraint(
+            "estudiante_id",
+            "version_politica",
+            name="uq_consentimientos_estudiante_version",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    estudiante_id: Mapped[int] = mapped_column(
+        ForeignKey("estudiantes.id", ondelete="CASCADE"), nullable=False
+    )
+    aceptado: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    fecha_aceptacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version_politica: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="v1", server_default="v1"
+    )
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
