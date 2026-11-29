@@ -56,7 +56,14 @@ export interface EnlaceNavegacion {
   insignia?: string;
 }
 
-export interface Alumno {
+/**
+ * Modelo de VISTA para listas/fichas de alumno. Derivado de `EstudianteOut`
+ * (`nucleo/dominio.ts`); `faltas`, `rostro` y `cafeteria` NO vienen en
+ * `EstudianteOut` y hoy se rellenan con valores honestos (0/false/'—') o se
+ * cargan por repositorios separados. No es un tipo de backend.
+ */
+export interface AlumnoVista {
+  id: number;
   matricula: string;
   nombre: string;
   iniciales: string;
@@ -65,6 +72,9 @@ export interface Alumno {
   estado: string;
   faltas: number;
   rostro: boolean;
+  origen: string;
+  verificadoExterno: boolean;
+  activo: boolean;
 }
 
 export interface TablaMaqueta {

@@ -106,7 +106,6 @@ export const ICONOS: Record<string, string> = {
 
 @Component({
   selector: 'app-icono',
-  standalone: true,
   template: `<span
     class="inline-flex shrink-0 items-center justify-center leading-none"
     [class.h-full]="llenar()"
