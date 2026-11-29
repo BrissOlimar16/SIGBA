@@ -88,6 +88,7 @@ import { IconoComponent } from '@nucleo/iconos/icono';
           type="button"
           [attr.aria-label]="MENSAJES.cerrarSesion"
           class="rounded-md p-1.5 hover:bg-white/10"
+          (click)="cerrarSesion.emit()"
         >
           <app-icono nombre="salir" [tamano]="15" />
         </button>
@@ -98,6 +99,7 @@ import { IconoComponent } from '@nucleo/iconos/icono';
 export class BarraLateralComponent {
   readonly abierta = input(false);
   readonly cerrar = output<void>();
+  readonly cerrarSesion = output<void>();
 
   protected readonly MENSAJES = MENSAJES;
   private readonly auth = inject(AuthService);

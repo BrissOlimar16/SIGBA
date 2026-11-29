@@ -24,7 +24,11 @@ const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short' });
     IconoComponent,
   ],
   template: `<div class="flex min-h-screen flex-col bg-fondo text-texto">
-    <app-barra-lateral [abierta]="menuAbierto()" (cerrar)="menuAbierto.set(false)" />
+    <app-barra-lateral
+      [abierta]="menuAbierto()"
+      (cerrar)="menuAbierto.set(false)"
+      (cerrarSesion)="alCerrarSesion()"
+    />
     @if (menuAbierto()) {
       <button
         type="button"
@@ -87,6 +91,12 @@ export class CascaronAdmin {
   );
 
   protected readonly titulo = computed(() => this.obtenerTitulo(this.eventos()));
+
+  protected async alCerrarSesion(): Promise<void> {
+    this.menuAbierto.set(false);
+    await this.auth.logout();
+    await this.router.navigate(['/login']);
+  }
 
   private obtenerTitulo(url: string): string {
     if (url.startsWith('/admin/alumnos/nuevo')) return 'Registrar alumno';
