@@ -138,3 +138,7 @@ class TipoServicioOut(BaseModel):
     nombre: NombreServicio
     hora_inicio: str
     hora_fin: str
+
+
+class BajaRequest(BaseModel):
+    motivo: str = Field(min_length=1, max_length=300)

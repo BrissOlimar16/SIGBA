@@ -1279,6 +1279,7 @@ Restricciones clave:
 - Auditoría de altas, ediciones y bajas.
 - Pantallas de Angular: login, lista de estudiantes y formulario de registro con captura del lector (el lector actúa como teclado; escucha las teclas a nivel de ventana y agrupa las que llegan muy rápido, con Enter al final).
 - Importación de lista: **opcional** (ver §11).
+- Estado en `feature/base-datos`: alta, listado/filtros, ficha por id, edición, baja/reactivación con auditoría, credenciales con historial e importación desde el snapshot ya están disponibles en `/api/estudiantes`.
 
 ### Sprint 2: Biometría
 - Mover el spike a `backend/app/facial/motor_opencv.py` y `liveness.py`, detrás de una interfaz `MotorFacial`.

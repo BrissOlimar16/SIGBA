@@ -8,6 +8,7 @@ from app import repositorio_universidad as universidad
 from app.database import get_db
 from app.dependencias import require_roles
 from app.esquemas import (
+    BajaRequest,
     CredencialCreate,
     EstudianteCreate,
     EstudianteExternoOut,
@@ -108,6 +109,18 @@ def buscar_estudiantes_externos(
     )
 
 
+@router.get("/{estudiante_id}", response_model=EstudianteOut)
+def obtener_estudiante(
+    estudiante_id: int,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
+) -> modelos.Estudiante:
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    if estudiante is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+    return estudiante
+
+
 @router.post("", response_model=EstudianteOut, status_code=status.HTTP_201_CREATED)
 def crear_estudiante(
     datos: EstudianteCreate,
@@ -143,6 +156,7 @@ def crear_estudiante(
             )
         )
     _audit(db, usuario.id, "alta", estudiante.id, {"matricula": estudiante.matricula})
+    db.commit()
     return estudiante
 
 
@@ -181,6 +195,7 @@ def importar_estudiante(
         estudiante.id,
         {"matricula": estudiante.matricula, "carrera_codigo": estudiante.carrera_codigo},
     )
+    db.commit()
     return estudiante
 
 
@@ -199,6 +214,40 @@ def actualizar_estudiante(
     for campo, valor in cambios.items():
         setattr(estudiante, campo, valor)
     _audit(db, usuario.id, "edicion", estudiante.id, {"campos": sorted(cambios)})
+    db.commit()
+    return estudiante
+
+
+@router.post("/{estudiante_id}/baja", response_model=EstudianteOut)
+def dar_baja_estudiante(
+    estudiante_id: int,
+    datos: BajaRequest,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> modelos.Estudiante:
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    if estudiante is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+
+    estudiante.activo = False
+    _audit(db, usuario.id, "baja", estudiante.id, {"motivo": datos.motivo})
+    db.commit()
+    return estudiante
+
+
+@router.post("/{estudiante_id}/reactivar", response_model=EstudianteOut)
+def reactivar_estudiante(
+    estudiante_id: int,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> modelos.Estudiante:
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    if estudiante is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+
+    estudiante.activo = True
+    _audit(db, usuario.id, "reactivacion", estudiante.id, {})
+    db.commit()
     return estudiante
 
 
@@ -221,4 +270,5 @@ def registrar_credencial(
         estudiante.id,
         {"codigo_lector": datos.codigo_lector, "tipo": datos.tipo.value},
     )
+    db.commit()
     return estudiante

@@ -18,7 +18,7 @@ CLAVE = "clave-test"
 def db():
     connection = engine.connect()
     transaction = connection.begin()
-    sesion = Session(bind=connection)
+    sesion = Session(bind=connection, join_transaction_mode="create_savepoint")
     try:
         yield sesion
     finally:
