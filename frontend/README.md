@@ -72,4 +72,3 @@ eslint.config.js
 ## Fase posterior (integración backend, NO en esta fase)
 
 **Ya preparado:** `HttpEstudiantesRepository implements EstudianteRepository`, `HttpAuthRepository implements AuthRepository`, `provideHttpClient`, `ApiError`, `authInterceptor`, `AUTH_REPOSITORY`, `JustificacionesPagina` + `PermisosRepository`. **No registrado**; mocks. `provideHttpClientTesting` tests.
-
