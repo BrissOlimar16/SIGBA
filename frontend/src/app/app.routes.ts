@@ -1,6 +1,12 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+  {
+    path: 'login',
+    title: 'Inicio de sesión · SIGBA',
+    loadComponent: () =>
+      import('./caracteristicas/autenticacion/login.pagina').then((modulo) => modulo.LoginPagina),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'admin/inicio' },
   {
     path: 'terminal',
@@ -11,7 +17,7 @@ export const routes: Routes = [
   {
     path: 'admin',
     loadComponent: () =>
-      import('./compartido/interfaz/cascaron-admin').then((modulo) => modulo.CascaronAdmin),
+      import('@compartido/interfaz/cascaron-admin').then((modulo) => modulo.CascaronAdmin),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       {
