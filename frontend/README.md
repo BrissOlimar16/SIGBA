@@ -1,107 +1,75 @@
 # Frontend SIGBA
 
-Maqueta frontend de SIGBA construida con Angular 22, Tailwind CSS 4, TypeScript y Vitest. Es una demostración visual y funcional con datos simulados: **no consume API, no usa `HttpClient`, no guarda información y no implementa autenticación**.
+Frontend de SIGBA con **Angular 22**, **Tailwind CSS 4**, **TypeScript estricto** y **Vitest**. Componentes **standalone**, **`OnPush`**, **signals**, **`inject()`**, rutas **lazy**. UI en español (`src/app/nucleo/mensajes.es.ts`, `mensajes.es`), sin Angular Material (iconos SVG locales), Inter local (`@fontsource-variable/inter`). **Sin secretos** en el frontend.
 
-El diseño toma como referencia el prototipo y adapta todas sus pantallas a componentes standalone de Angular. La interfaz, los mensajes y los comentarios de documentación están en español.
+## Estado actual
+
+**Fase de mejora de frontend (sin integración real todavía).** Se ha reestructurado una maqueta funcional hacia una base sólida; **no se consume la API real aún**, pero está **preparada** para la siguiente fase:
+
+- `provideHttpClient(withFetch(), withInterceptors([authInterceptor]))` registrado. **No se hace ninguna llamada real.**
+- **Repositorios inyectados** (`nucleo/repositorios/*Repository`, `InjectionToken`): hoy `provideMockData()` registra `Mock*Repository`; en la **fase posterior** `{provide: X_REPOSITORY, useClass: HttpXRepository}` **sin tocar componentes**.
+- **`AuthService` scaffolding deshabilitado** (`enabled=false`); `AUTH_REPOSITORY`, `authInterceptor` (no-op), `authGuard`, `rolGuard`, `provideAuth()`. `POST /api/auth/login|refresh|logout`, JWT `sub/rol/typ/exp`, roles `superadmin/admin/cafeteria`, refresh single-use; **sin `/api/auth/me`**.
+- **Modelos de dominio** (`nucleo/dominio.ts`, snake_case backend `EstudianteOut`, `FaltaOut`, `PermisoOut`, `Rol`, `Estatus*`, `OrigenRegistro`, `TipoCredencial`, `NombreServicio`, `TipoServicioOut`, `ApiError`…) separados de **modelos de vista** (`nucleo/modelos.ts`, `AlumnoVista`, …). `nucleo/alumno-mapper.ts`.
+- **`nucleo/datos/`** mocks + `provideMockData()`. **`mensajes.es` solo textos** (datos `fecha`,`usuario`,`rol`,`version`,`notificacion…`,`PAGINAS_GENERICAS`,`NAVEGACION` separados/placeholders). `nucleo/datos/paginas-genericas`. **`PaginaGenerica` no inventa filas.**
+- **Proxy** `/api→http://localhost:8000` cableado. **`environment.ts`/`environment.prod.ts`** (`apiBaseUrl:'/api'`, `appVersion`, `universidad`; sin secretos). `proxy.conf.json`.
+- **Proxy/CORS** listos para producción (Caddy). **`docs` backend** en repo.
+- **`dist/frontend/browser`** salida de `npm run build` (Caddy).
+- **`h1` dinámico**, fecha real (`DatePipe` `es`), periodo honesto, sin insignias falsas.
+- **Formularios reales** `ReactiveForms`, validación (`codigo_lector` `^\d{10}$`, `EstudianteCreate`), `EstadoCarga/Vacio/Error/Confirmacion`, `aria-*`, `aria-live`, `sr-only`, `role`, `aria-current`, `track` estable. `DistintivoEstado` unificado. `TablaDatos` genérica + `@empty` + paginación real. `configuracion` alineada a backend (desayuno 07:30-12:00, comida 13:00-15:30, `max_faltas=6`, `umbral_alerta=5`).
+- **`strict`** TS + sin `any`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `strictInjectionParameters`, `strictInputAccessModifiers`. `OnPush`. `@for/@if/@switch/@empty`.
+- **ESLint** (`@angular-eslint`, `typescript-eslint`) `npm run lint`; **Prettier**; scripts.
+
+### Pendiente backend
+
+`facial`, terminal real, `lista-espera`, `bajas/alertas`, `casos`, `justificaciones` (parcial `PermisosRepository` preparado), `periodos`, `reportes`, `usuarios`, `configuracion`, `bitacora`, `rechazar permiso`, `anular`, `externos/importar`, `cafeteria`, `faltas`/`rostro` embebidos, `/api/auth/me`, CRUD usuarios. Ver `Pendiente backend`. No se llama a endpoints inexistentes.
 
 ## Requisitos
 
-- Node.js compatible con Angular 22.
-- npm 11 o superior.
+Node compatible con Angular 22, npm 11+. `npm ci`.
 
-Las dependencias se instalan desde `package-lock.json`; no se requieren servicios externos para ejecutar la maqueta.
-
-## Instalación
-
-Desde esta carpeta:
+## Ejecutar
 
 ```bash
-npm ci
+npm start            # http://localhost:4200, proxy /api -> :8000 (no requiere backend en esta fase)
 ```
 
-Si no existe `package-lock.json` o se está actualizando deliberadamente el árbol de dependencias, también puede usarse `npm install`.
+Rutas principales: `/terminal`, `/admin/inicio`, `/admin/alumnos`, `/admin/alumnos/nuevo`, `/admin/alumnos/:id`, `/admin/enrolamiento`, `/admin/lista-espera`, `/admin/bajas-alertas`, `/admin/casos`, `/admin/justificaciones`, `/admin/calendario`, `/admin/periodos`, `/admin/reportes`, `/admin/usuarios`, `/admin/configuracion`, `/admin/bitacora`. `/`→`/admin/inicio`, `**`.
 
-## Ejecutar en desarrollo
+## Comandos
 
 ```bash
-npm start
+npm run build            # dist/frontend/browser
+npm test -- --watch=false
+npm run lint
+npm run typecheck
+npx prettier --check .   # npm run format:check
+npx prettier --write .   # npm run format
 ```
-
-Luego abrir `http://localhost:4200/`.
-
-Rutas principales:
-
-- `/terminal`: terminal de cafetería.
-- `/admin/inicio`: panel principal.
-- `/admin/alumnos`: directorio de alumnos.
-- `/admin/alumnos/nuevo`: registro de alumno.
-- `/admin/alumnos/:matricula`: ficha de un alumno.
-- `/admin/enrolamiento`: captura facial simulada.
-- `/admin/calendario`: calendario de servicios.
-- `/admin/reportes`: filtros, gráfica y descargas simuladas.
-- `/admin/configuracion`: parámetros del sistema.
-- `/admin/lista-espera`, `/admin/bajas-alertas`, `/admin/casos`, `/admin/justificaciones`, `/admin/periodos`, `/admin/usuarios` y `/admin/bitacora`: vistas de consulta.
-
-La ruta raíz `/` redirige a `/admin/inicio`.
-
-## Qué se puede probar
-
-- En la terminal, escribir una matrícula y presionar Enter. El sufijo define el resultado simulado: `4` aprobado, `5` aviso, `9` sin conexión; cualquier otro valor muestra rechazo. También hay botones para forzar cada estado.
-- En alumnos, buscar por nombre, matrícula o carrera, filtrar por cafetería/estado y abrir la ficha de un alumno.
-- En enrolamiento, marcar el consentimiento y realizar tres capturas simuladas.
-- En calendario, seleccionar días y revisar la leyenda de servicios.
-- En reportes y configuración, usar los filtros y botones para ver mensajes de confirmación simulados.
-
-Todos los datos viven en `src/app/nucleo/datos.ts`. Los textos visibles están centralizados en `src/app/nucleo/mensajes.es.ts`.
 
 ## Estructura
 
 ```text
 src/app/
-├── nucleo/
-│   ├── datos.ts              # mocks de alumnos, métricas y tablas
-│   ├── mensajes.es.ts        # todos los textos de la interfaz
-│   ├── modelos.ts            # tipos compartidos
-│   └── iconos/icono.ts       # iconos SVG locales
-├── compartido/interfaz/      # shell, botones, paneles, tablas y distintivos
-├── caracteristicas/          # una carpeta por pantalla o grupo de pantallas
-├── app.routes.ts             # rutas perezosas
-└── app.ts / app.html         # punto de entrada visual
+├─ nucleo/
+│  ├─ modelos.ts            # VISTA
+│  ├─ dominio.ts            # DOMINIO backend + ApiError
+│  ├─ alumno-mapper.ts
+│  ├─ mensajes.es.ts        # solo textos
+│  ├─ datos/                # mocks + provideMockData
+│  ├─ repositorios/         # XRepository + InjectionToken
+│  ├─ auth/                 # AuthService, AuthRepository, TokenStorage, jwt
+│  ├─ guards/               # authGuard, rolGuard
+│  ├─ interceptores/        # authInterceptor (no-op)
+│  └─ iconos/
+├─ compartido/interfaz/     # shell, tabla, distintivo, estados, botón, panel…
+├─ caracteristicas/         # una carpeta por pantalla
+├─ app.routes.ts app.config.ts app.ts
+src/environments/
+proxy.conf.json
+eslint.config.js
 ```
 
-No se usa Angular Material. Los iconos son SVG locales definidos en `icono.ts`: `lucide-angular` no puede instalarse con Angular 22 porque declara soporte hasta Angular 21. La fuente Inter se sirve desde el paquete `@fontsource-variable/inter`, sin CDN.
+## Fase posterior (integración backend, NO en esta fase)
 
-## Compilar
+**Ya preparado:** `HttpEstudiantesRepository implements EstudianteRepository`, `HttpAuthRepository implements AuthRepository`, `provideHttpClient`, `ApiError`, `authInterceptor`, `AUTH_REPOSITORY`, `JustificacionesPagina` + `PermisosRepository`. **No registrado**; mocks. `provideHttpClientTesting` tests.
 
-```bash
-npm run build
-```
-
-El resultado se genera en `dist/frontend`.
-
-## Pruebas y calidad
-
-```bash
-npm test -- --watch=false
-npx prettier --check .
-```
-
-Para aplicar formato automáticamente:
-
-```bash
-npx prettier --write .
-```
-
-No hay pruebas end-to-end configuradas.
-
-## Solución de problemas
-
-Si la compilación falla con `ERR_MODULE_NOT_FOUND` o con un paquete incompleto en `node_modules`, reinstalar desde el lockfile:
-
-```bash
-npm ci
-```
-
-## Alcance
-
-Este README documenta únicamente el frontend. La API, la base de datos, los contenedores y el despliegue se documentan en el README principal del repositorio.
