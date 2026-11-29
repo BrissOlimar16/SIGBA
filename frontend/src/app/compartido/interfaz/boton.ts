@@ -1,13 +1,13 @@
-import { Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 type VarianteBoton = 'primario' | 'secundario' | 'fantasma' | 'peligro';
 
 @Component({
   selector: 'app-boton',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<button
     [type]="tipo()"
-    [disabled]="deshabilitado()"
+    [disabled]="deshabilitado() || cargando()"
     [class]="clases()"
     (click)="activar.emit()"
   >
@@ -20,6 +20,7 @@ export class BotonComponent {
   readonly anchoCompleto = input(false);
   readonly clase = input('');
   readonly deshabilitado = input(false);
+  readonly cargando = input(false);
   readonly activar = output<void>();
 
   protected readonly clases = computed(() => {

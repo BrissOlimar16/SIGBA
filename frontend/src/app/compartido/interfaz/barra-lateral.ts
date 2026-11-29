@@ -1,12 +1,13 @@
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { AuthService } from '@nucleo/auth';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { NAVEGACION } from '../../nucleo/datos';
-import { MENSAJES } from '../../nucleo/mensajes.es';
-import { IconoComponent } from '../../nucleo/iconos/icono';
+import { NAVEGACION } from '@nucleo/datos';
+import { MENSAJES } from '@nucleo/mensajes.es';
+import { IconoComponent } from '@nucleo/iconos/icono';
 
 @Component({
   selector: 'app-barra-lateral',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive, IconoComponent],
   template: `<aside
     class="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-primario-oscuro text-white transition-transform duration-200 lg:translate-x-0"
@@ -80,8 +81,8 @@ import { IconoComponent } from '../../nucleo/iconos/icono';
           >AL</span
         >
         <div class="min-w-0 flex-1">
-          <p class="truncate text-xs font-semibold">{{ MENSAJES.usuario }}</p>
-          <p class="truncate text-[10px] text-white/50">{{ MENSAJES.rol }}</p>
+          <p class="truncate text-xs font-semibold">{{ usuario() }}</p>
+          <p class="truncate text-[10px] text-white/50">{{ rol() }}</p>
         </div>
         <button
           type="button"
@@ -99,5 +100,12 @@ export class BarraLateralComponent {
   readonly cerrar = output<void>();
 
   protected readonly MENSAJES = MENSAJES;
+  private readonly auth = inject(AuthService);
+  protected usuario(): string {
+    return this.auth.usuario()?.nombre ?? MENSAJES.usuarioPendiente;
+  }
+  protected rol(): string {
+    return this.auth.rol() ?? MENSAJES.rolPendiente;
+  }
   protected readonly navegacion = NAVEGACION;
 }

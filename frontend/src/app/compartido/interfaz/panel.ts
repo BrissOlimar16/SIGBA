@@ -1,8 +1,8 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 @Component({
   selector: 'app-panel',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section
     class="overflow-hidden rounded-tarjeta border border-borde bg-superficie shadow-card"
   >

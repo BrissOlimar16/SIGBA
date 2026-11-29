@@ -1,9 +1,8 @@
 import { Component, input } from '@angular/core';
-import { IconoComponent } from '../../nucleo/iconos/icono';
+import { IconoComponent } from '@nucleo/iconos/icono';
 
 @Component({
   selector: 'app-tarjeta-metrica',
-  standalone: true,
   imports: [IconoComponent],
   template: `<article class="rounded-tarjeta border border-borde bg-superficie p-5 shadow-card">
     <div class="flex items-start justify-between gap-3">

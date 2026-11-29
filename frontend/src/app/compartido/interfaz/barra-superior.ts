@@ -1,14 +1,15 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { AuthService } from '@nucleo/auth';
 import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
-import { NAVEGACION } from '../../nucleo/datos';
-import { MENSAJES } from '../../nucleo/mensajes.es';
-import { IconoComponent } from '../../nucleo/iconos/icono';
+import { NAVEGACION } from '@nucleo/datos';
+import { MENSAJES } from '@nucleo/mensajes.es';
+import { IconoComponent } from '@nucleo/iconos/icono';
 
 @Component({
   selector: 'app-barra-superior',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IconoComponent],
   template: `<header
     class="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-3 border-b border-borde bg-superficie/95 px-4 backdrop-blur sm:px-5 lg:px-8"
@@ -62,7 +63,7 @@ import { IconoComponent } from '../../nucleo/iconos/icono';
                 <app-icono nombre="cerrar" [tamano]="16" />
               </button>
             </div>
-            <p class="mt-3 text-sm text-texto-suave">{{ MENSAJES.notificacionBajas }}</p>
+            <p class="mt-3 text-sm text-texto-suave">{{ MENSAJES.notificacionSinNovedades }}</p>
           </div>
         }
       </div>
@@ -73,8 +74,8 @@ import { IconoComponent } from '../../nucleo/iconos/icono';
           >AL</span
         >
         <span class="hidden text-left md:block">
-          <span class="block text-xs font-semibold text-texto">{{ MENSAJES.usuario }}</span>
-          <span class="block text-[10px] text-texto-suave">{{ MENSAJES.rol }}</span>
+          <span class="block text-xs font-semibold text-texto">{{ usuario() }}</span>
+          <span class="block text-[10px] text-texto-suave">{{ rol() }}</span>
         </span>
         <app-icono nombre="abajo" [tamano]="14" />
       </button>
@@ -88,6 +89,13 @@ export class BarraSuperiorComponent {
   protected readonly titulo = signal<string>(MENSAJES.navegacion[0]);
 
   private readonly enrutador = inject(Router);
+  private readonly auth = inject(AuthService);
+  protected usuario(): string {
+    return this.auth.usuario()?.nombre ?? MENSAJES.usuarioPendiente;
+  }
+  protected rol(): string {
+    return this.auth.rol() ?? MENSAJES.rolPendiente;
+  }
 
   constructor() {
     this.enrutador.events
