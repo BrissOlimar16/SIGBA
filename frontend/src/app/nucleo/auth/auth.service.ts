@@ -42,7 +42,8 @@ export class AuthService {
   readonly puedeAdministrar = computed(() => this.rol() === 'superadmin' || this.rol() === 'admin');
 
   async login(username: string, password: string): Promise<void> {
-    if (!this.enabled() || !this.repo) throw new Error('Auth no activado en esta fase');
+    // Offline: NO exige `enabled`; `authGuard` sigue condicional. `AUTH_REPOSITORY`.
+    if (!this.repo) throw new Error('Sesión no disponible');
     const tokens = await this.repo.login({ username, password });
     this.storage.set(tokens);
   }

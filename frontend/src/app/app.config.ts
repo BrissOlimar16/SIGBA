@@ -10,9 +10,9 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
-import { provideMockData } from './nucleo/datos';
-import { provideAuth } from './nucleo/auth';
-import { authInterceptor } from './nucleo/interceptores/auth.interceptor';
+import { provideMockData } from '@nucleo/datos';
+import { provideAuth } from '@nucleo/auth';
+import { authInterceptor } from '@nucleo/interceptores/auth.interceptor';
 
 /**
  * Configuración raíz.
