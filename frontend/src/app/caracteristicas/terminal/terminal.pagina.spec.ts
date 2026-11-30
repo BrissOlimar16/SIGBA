@@ -58,10 +58,19 @@ function activarCamaraConFotograma(camara: CamaraService, fotograma: string): vo
 }
 
 describe('TerminalPagina', () => {
-  it('muestra la pantalla de espera', () => {
+  it('muestra la pantalla de espera con el título a escala de resultado', () => {
     const { raiz } = setup();
     expect(raiz.textContent).toContain(MENSAJES.terminal.paseCredencial);
     expect(raiz.querySelector('input[aria-label="Código de credencial"]')).toBeTruthy();
+    expect(raiz.querySelector('h1')?.className).toContain('text-[clamp(2.25rem,8vw,5rem)]');
+  });
+
+  it.each(['aprobado', 'aviso'])('el título de %s usa la misma escala máxima', (estado) => {
+    const { fixture, raiz, c } = setup();
+    c.forzar(estado);
+    fixture.detectChanges();
+
+    expect(raiz.querySelector('h1')?.className).toContain('text-[clamp(2rem,8vw,5rem)]');
   });
 
   it('cambia al resultado aprobado y reproduce sonido', async () => {
