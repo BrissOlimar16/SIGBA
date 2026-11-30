@@ -12,6 +12,19 @@ export const MENSAJES = {
   tituloPendiente: 'SIGBA',
   notificaciones: 'Notificaciones',
   cerrarSesion: 'Cerrar sesión',
+  camara: {
+    inactiva: 'Cámara desactivada.',
+    activar: 'Activar cámara',
+    detener: 'Detener cámara',
+    solicitando: 'Solicitando acceso a la cámara…',
+    activa: 'Vista previa de cámara activa.',
+    sinPermiso: 'Permiso denegado. Habilita la cámara en el navegador.',
+    sinDispositivo: 'No se encontró una cámara disponible.',
+    ocupada: 'La cámara está en uso por otra aplicación.',
+    error: 'No se pudo iniciar la cámara en este navegador.',
+    demo: 'Captura de demostración (sin cámara).',
+    fotograma: 'Fotograma capturado localmente.',
+  },
   autenticacion: {
     titulo: 'Iniciar sesión',
     subtitulo: 'Accede al Sistema Institucional de Gestión de Becas Alimentarias.',
@@ -241,5 +254,8 @@ export const MENSAJES = {
     sinConexionMensaje: 'Espere un momento',
     sinConexionDetalle: 'Reintentando conexión…',
     reloj: '12:18',
+    estado: 'Estado',
+    sonidoActivar: 'Activar sonido',
+    sonidoSilenciar: 'Silenciar sonido',
   },
 } as const;
