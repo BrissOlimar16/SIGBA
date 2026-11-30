@@ -1221,6 +1221,13 @@ No avances al CRUD hasta cumplir todo esto:
 - [ ] La cámara funciona desde **otra PC** de la red usando `https://NOMBRE_DEL_HOST` con el certificado instalado.
 - [ ] El repositorio está en GitHub (o Forgejo), sin secretos, con `main` y `develop` protegidas.
 
+### Excepciones aceptadas para avanzar
+
+- El spike facial se validó como prueba de humo con 5 personas, no con un grupo amplio.
+- La prueba de `SPOOF` con foto impresa y pantalla se da por revisada en el spike.
+- `FACE_MATCH_THRESHOLD=0.50` queda como umbral provisional en `.env`.
+- Siguen pendientes la calibración formal con unas 20 personas, la prueba de cámara desde otra PC y la protección de ramas en GitHub.
+
 Si el liveness pasivo falla mucho:
 1. Ajusta el umbral y exige más fotogramas.
 2. Agrega un reto activo con MediaPipe (parpadeo o giro de cabeza).
@@ -1272,6 +1279,7 @@ Restricciones clave:
 - Auditoría de altas, ediciones y bajas.
 - Pantallas de Angular: login, lista de estudiantes y formulario de registro con captura del lector (el lector actúa como teclado; escucha las teclas a nivel de ventana y agrupa las que llegan muy rápido, con Enter al final).
 - Importación de lista: **opcional** (ver §11).
+- Estado en `feature/base-datos`: alta, listado/filtros, ficha por id, edición, baja/reactivación con auditoría, credenciales con historial e importación desde el snapshot ya están disponibles en `/api/estudiantes`.
 
 ### Sprint 2: Biometría
 - Mover el spike a `backend/app/facial/motor_opencv.py` y `liveness.py`, detrás de una interfaz `MotorFacial`.

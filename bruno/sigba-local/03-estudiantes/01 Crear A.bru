@@ -1,0 +1,44 @@
+meta {
+  name: Crear estudiante A
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/estudiantes
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "matricula": "{{matA}}",
+    "nombres": "Ana",
+    "apellidos": "Prueba Bruno",
+    "carrera_codigo": "LGE",
+    "contacto": "ana.qa@example.test",
+    "codigo_lector": "{{codeA}}"
+  }
+}
+
+scripts {
+  post-response {
+    const body = res.getBody();
+    if (body.id) bru.setVar("estudianteAId", body.id);
+  }
+}
+
+tests {
+  test("Alta manual devuelve 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("El registro es manual y tiene credencial", function() {
+    const body = res.getBody();
+    expect(body.origen).to.equal("manual");
+    expect(body.codigo_lector).to.equal(bru.getVar("codeA"));
+  });
+}
