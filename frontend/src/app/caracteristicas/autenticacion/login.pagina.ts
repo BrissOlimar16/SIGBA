@@ -7,11 +7,12 @@ import { PanelComponent } from '@compartido/interfaz/panel';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { AuthService } from '@nucleo/auth';
 import { ApiError } from '@nucleo/dominio';
+import { rutaInicialParaRol } from '@nucleo/seguridad';
 
 /**
  * `/login`. Pública. `ReactiveForms`. `AuthService`+`AUTH_REPOSITORY`.
  * `MockAuthRepository`. `enabled=false`, `authGuard` no bloquea. `username`,`password`.
- * `POST /api/auth/login` NO se llama. `router` `/admin/inicio`.
+ * `POST /api/auth/login` NO se llama. destino según rol: `/admin/inicio` o `/terminal`.
  */
 @Component({
   selector: 'app-login-pagina',
@@ -52,7 +53,7 @@ export class LoginPagina {
         this.sesionNoDisponible.set(MENSAJES.autenticacion.sesionNoDisponible);
         return;
       }
-      await this.router.navigate(['/admin/inicio']);
+      await this.router.navigate([rutaInicialParaRol(this.auth.rol())]);
     } catch (e) {
       this.clasificarError(e);
     } finally {

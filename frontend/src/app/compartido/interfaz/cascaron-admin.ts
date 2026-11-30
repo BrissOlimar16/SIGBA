@@ -3,7 +3,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { MENSAJES } from '@nucleo/mensajes.es';
-import { NAVEGACION } from '@nucleo/datos';
+import { navegacionVisible } from '@nucleo/datos';
 import { AuthService } from '@nucleo/auth';
 import { BarraLateralComponent } from './barra-lateral';
 import { BarraSuperiorComponent } from './barra-superior';
@@ -90,6 +90,10 @@ export class CascaronAdmin {
     { initialValue: this.router.url },
   );
 
+  protected readonly navegacion = computed(() =>
+    navegacionVisible(this.auth.enabled() ? this.auth.rol() : null, this.auth.enabled()),
+  );
+
   protected readonly titulo = computed(() => this.obtenerTitulo(this.eventos()));
 
   protected async alCerrarSesion(): Promise<void> {
@@ -101,7 +105,7 @@ export class CascaronAdmin {
   private obtenerTitulo(url: string): string {
     if (url.startsWith('/admin/alumnos/nuevo')) return 'Registrar alumno';
     if (/\/admin\/alumnos\/\d+/.test(url)) return MENSAJES.alumnos.detalle;
-    const ruta = NAVEGACION.find((e) => url.startsWith(e.ruta));
+    const ruta = this.navegacion().find((e) => url.startsWith(e.ruta));
     return ruta?.etiqueta ?? MENSAJES.tituloPendiente;
   }
 }

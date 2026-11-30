@@ -1,4 +1,8 @@
 import { Routes } from '@angular/router';
+import { authGuard } from '@nucleo/guards/auth.guard';
+import { rolGuard } from '@nucleo/guards/rol.guard';
+import { redirigirSegunRol } from '@nucleo/guards/redireccion.guard';
+import { rolesDeRuta } from '@nucleo/seguridad';
 
 export const routes: Routes = [
   {
@@ -7,7 +11,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./caracteristicas/autenticacion/login.pagina').then((modulo) => modulo.LoginPagina),
   },
-  { path: '', pathMatch: 'full', redirectTo: 'admin/inicio' },
+  { path: '', pathMatch: 'full', redirectTo: redirigirSegunRol },
   {
     path: 'terminal',
     title: 'SIGBA · Terminal de cafetería',
@@ -16,19 +20,28 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
+    canActivate: [authGuard],
+    canActivateChild: [rolGuard],
     loadComponent: () =>
       import('@compartido/interfaz/cascaron-admin').then((modulo) => modulo.CascaronAdmin),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'inicio' },
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'inicio',
+        data: { roles: rolesDeRuta('/admin/inicio') },
+      },
       {
         path: 'inicio',
         title: 'Inicio · SIGBA',
+        data: { roles: rolesDeRuta('/admin/inicio') },
         loadComponent: () =>
           import('./caracteristicas/inicio/inicio.pagina').then((modulo) => modulo.InicioPagina),
       },
       {
         path: 'alumnos',
         title: 'Alumnos · SIGBA',
+        data: { roles: rolesDeRuta('/admin/alumnos') },
         loadComponent: () =>
           import('./caracteristicas/alumnos/lista-alumnos.pagina').then(
             (modulo) => modulo.ListaAlumnosPagina,
@@ -37,6 +50,7 @@ export const routes: Routes = [
       {
         path: 'alumnos/nuevo',
         title: 'Registrar alumno · SIGBA',
+        data: { roles: rolesDeRuta('/admin/alumnos') },
         loadComponent: () =>
           import('./caracteristicas/alumnos/registro-alumno.pagina').then(
             (modulo) => modulo.RegistroAlumnoPagina,
@@ -45,6 +59,7 @@ export const routes: Routes = [
       {
         path: 'alumnos/:id',
         title: 'Detalle de alumno · SIGBA',
+        data: { roles: rolesDeRuta('/admin/alumnos') },
         loadComponent: () =>
           import('./caracteristicas/alumnos/detalle-alumno.pagina').then(
             (modulo) => modulo.DetalleAlumnoPagina,
@@ -53,6 +68,7 @@ export const routes: Routes = [
       {
         path: 'enrolamiento',
         title: 'Enrolamiento · SIGBA',
+        data: { roles: rolesDeRuta('/admin/enrolamiento') },
         loadComponent: () =>
           import('./caracteristicas/enrolamiento/enrolamiento.pagina').then(
             (modulo) => modulo.EnrolamientoPagina,
@@ -61,33 +77,34 @@ export const routes: Routes = [
       {
         path: 'lista-espera',
         title: 'Lista de espera · SIGBA',
+        data: { pagina: 'Lista de espera', roles: rolesDeRuta('/admin/lista-espera') },
         loadComponent: () =>
           import('./caracteristicas/genericas/pagina-generica').then(
             (modulo) => modulo.PaginaGenerica,
           ),
-        data: { pagina: 'Lista de espera' },
       },
       {
         path: 'bajas-alertas',
         title: 'Bajas y alertas · SIGBA',
+        data: { pagina: 'Bajas y alertas', roles: rolesDeRuta('/admin/bajas-alertas') },
         loadComponent: () =>
           import('./caracteristicas/genericas/pagina-generica').then(
             (modulo) => modulo.PaginaGenerica,
           ),
-        data: { pagina: 'Bajas y alertas' },
       },
       {
         path: 'casos',
         title: 'Casos · SIGBA',
+        data: { pagina: 'Casos', roles: rolesDeRuta('/admin/casos') },
         loadComponent: () =>
           import('./caracteristicas/genericas/pagina-generica').then(
             (modulo) => modulo.PaginaGenerica,
           ),
-        data: { pagina: 'Casos' },
       },
       {
         path: 'justificaciones',
         title: 'Justificaciones · SIGBA',
+        data: { roles: rolesDeRuta('/admin/justificaciones') },
         loadComponent: () =>
           import('./caracteristicas/genericas/justificaciones.pagina').then(
             (modulo) => modulo.JustificacionesPagina,
@@ -96,6 +113,7 @@ export const routes: Routes = [
       {
         path: 'calendario',
         title: 'Calendario · SIGBA',
+        data: { roles: rolesDeRuta('/admin/calendario') },
         loadComponent: () =>
           import('./caracteristicas/especiales/calendario.pagina').then(
             (modulo) => modulo.CalendarioPagina,
@@ -104,15 +122,16 @@ export const routes: Routes = [
       {
         path: 'periodos',
         title: 'Periodos · SIGBA',
+        data: { pagina: 'Periodos', roles: rolesDeRuta('/admin/periodos') },
         loadComponent: () =>
           import('./caracteristicas/genericas/pagina-generica').then(
             (modulo) => modulo.PaginaGenerica,
           ),
-        data: { pagina: 'Periodos' },
       },
       {
         path: 'reportes',
         title: 'Reportes · SIGBA',
+        data: { roles: rolesDeRuta('/admin/reportes') },
         loadComponent: () =>
           import('./caracteristicas/especiales/reportes.pagina').then(
             (modulo) => modulo.ReportesPagina,
@@ -121,15 +140,16 @@ export const routes: Routes = [
       {
         path: 'usuarios',
         title: 'Usuarios · SIGBA',
+        data: { pagina: 'Usuarios', roles: rolesDeRuta('/admin/usuarios') },
         loadComponent: () =>
           import('./caracteristicas/genericas/pagina-generica').then(
             (modulo) => modulo.PaginaGenerica,
           ),
-        data: { pagina: 'Usuarios' },
       },
       {
         path: 'configuracion',
         title: 'Configuración · SIGBA',
+        data: { roles: rolesDeRuta('/admin/configuracion') },
         loadComponent: () =>
           import('./caracteristicas/especiales/configuracion.pagina').then(
             (modulo) => modulo.ConfiguracionPagina,
@@ -138,13 +158,13 @@ export const routes: Routes = [
       {
         path: 'bitacora',
         title: 'Bitácora · SIGBA',
+        data: { pagina: 'Bitácora', roles: rolesDeRuta('/admin/bitacora') },
         loadComponent: () =>
           import('./caracteristicas/genericas/pagina-generica').then(
             (modulo) => modulo.PaginaGenerica,
           ),
-        data: { pagina: 'Bitácora' },
       },
     ],
   },
-  { path: '**', redirectTo: 'admin/inicio' },
+  { path: '**', redirectTo: redirigirSegunRol },
 ];

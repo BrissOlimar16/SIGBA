@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { AuthService } from '@nucleo/auth';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { NAVEGACION } from '@nucleo/datos';
+import { navegacionVisible } from '@nucleo/datos';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { IconoComponent } from '@nucleo/iconos/icono';
 
@@ -43,7 +43,7 @@ import { IconoComponent } from '@nucleo/iconos/icono';
       <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
         {{ MENSAJES.menuPrincipal }}
       </p>
-      @for (enlace of navegacion; track enlace.ruta) {
+      @for (enlace of navegacion(); track enlace.ruta) {
         <a
           [routerLink]="enlace.ruta"
           routerLinkActive="bg-primario text-white shadow-sm"
@@ -109,5 +109,8 @@ export class BarraLateralComponent {
   protected rol(): string {
     return this.auth.rol() ?? MENSAJES.rolPendiente;
   }
-  protected readonly navegacion = NAVEGACION;
+  /** `enabled=false` mantiene el menú completo de la maqueta. */
+  protected readonly navegacion = computed(() =>
+    navegacionVisible(this.auth.enabled() ? this.auth.rol() : null, this.auth.enabled()),
+  );
 }
