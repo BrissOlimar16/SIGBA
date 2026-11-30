@@ -1,0 +1,30 @@
+meta {
+  name: Restaurar cupo principal
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/api/periodos/{{periodoId}}/cafeterias/{{cafeteriaId}}/cupo
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "cupo": 100
+  }
+}
+
+tests {
+  test("Restaurar cupo principal devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("El cupo vuelve a 100", function() {
+    expect(res.getBody().cupo).to.equal(100);
+  });
+}

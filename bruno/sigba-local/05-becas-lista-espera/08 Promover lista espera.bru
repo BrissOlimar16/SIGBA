@@ -1,0 +1,33 @@
+meta {
+  name: Promover lista de espera
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/api/lista-espera/{{listaEsperaId}}
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "posicion": 2,
+    "estatus": "promovido"
+  }
+}
+
+tests {
+  test("Promover entrada devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Posicion y estatus se actualizan", function() {
+    const body = res.getBody();
+    expect(body.posicion).to.equal(2);
+    expect(body.estatus).to.equal("promovido");
+  });
+}

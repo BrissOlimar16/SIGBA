@@ -1,0 +1,41 @@
+meta {
+  name: Crear estudiante B
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/estudiantes
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "matricula": "{{matB}}",
+    "nombres": "Luis",
+    "apellidos": "Prueba Bruno",
+    "contacto": "luis.qa@example.test",
+    "codigo_lector": "{{codeB}}"
+  }
+}
+
+scripts {
+  post-response {
+    const body = res.getBody();
+    if (body.id) bru.setVar("estudianteBId", body.id);
+  }
+}
+
+tests {
+  test("Alta de B devuelve 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("B tiene su propia credencial", function() {
+    expect(res.getBody().codigo_lector).to.equal(bru.getVar("codeB"));
+  });
+}

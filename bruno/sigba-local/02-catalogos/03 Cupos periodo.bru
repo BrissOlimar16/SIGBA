@@ -1,0 +1,32 @@
+meta {
+  name: Cupos del periodo
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/periodos/{{periodoId}}/cafeterias
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Cupos del periodo devuelven 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Hay dos cafeterias configuradas", function() {
+    expect(res.getBody()).to.have.length(2);
+  });
+
+  test("Los cupos son 100 y 200", function() {
+    const cupos = res.getBody().map(function(item) {
+      return item.cupo;
+    }).sort(function(a, b) {
+      return a - b;
+    });
+    expect(cupos).to.deep.equal([100, 200]);
+  });
+}
