@@ -1,0 +1,284 @@
+/**
+ * Modelos de DOMINIO alineados con el contrato del backend (`feature/base-datos`).
+ *
+ * Nomenclatura snake_case igual que `backend/app/esquemas.py`. Se usan AHORA
+ * con datos mock, pero son el contrato que `HttpXRepository` consumirá en la
+ * fase posterior de integración. No confundir con los tipos de VISTA (`modelos.ts`).
+ */
+
+// ---------- Auth ----------
+export type Rol = 'superadmin' | 'admin' | 'cafeteria';
+
+export interface UsuarioOut {
+  id: number;
+  username: string;
+  nombre: string;
+  rol: Rol;
+  cafeteria_id: number | null;
+  activo: boolean;
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface RefreshRequest {
+  refresh_token: string;
+}
+
+export interface TokenPar {
+  access_token: string;
+  refresh_token: string;
+  token_type: 'bearer' | string;
+}
+
+export interface MensajeOut {
+  mensaje: string;
+}
+
+/** Payload JWT access token (HS256). No se verifica la firma en el frontend. */
+export interface AccessTokenPayload {
+  sub: string;
+  rol: Rol;
+  typ: 'access' | string;
+  iat: number;
+  exp: number;
+}
+
+// ---------- Estudiantes ----------
+export type OrigenRegistro = 'externo' | 'manual';
+export type TipoCredencial = 'ficha' | 'credencial';
+
+export interface EstudianteOut {
+  id: number;
+  matricula: string;
+  nombres: string;
+  apellidos: string;
+  carrera_codigo: string | null;
+  carrera_nombre: string | null;
+  contacto: string | null;
+  codigo_lector: string | null;
+  origen: OrigenRegistro;
+  verificado_externo: boolean;
+  activo: boolean;
+}
+
+export interface EstudianteCreate {
+  matricula: string;
+  nombres: string;
+  apellidos?: string;
+  carrera_codigo?: string | null;
+  carrera_nombre?: string | null;
+  contacto?: string | null;
+  codigo_lector?: string | null;
+}
+
+export interface EstudianteUpdate {
+  nombres?: string;
+  apellidos?: string;
+  carrera_codigo?: string | null;
+  carrera_nombre?: string | null;
+  contacto?: string | null;
+  activo?: boolean;
+}
+
+export interface CredencialCreate {
+  codigo_lector: string;
+  tipo?: TipoCredencial;
+}
+
+export interface BajaRequest {
+  motivo: string;
+}
+
+export interface EstudianteExternoOut {
+  matricula: string;
+  nombres: string;
+  licenciatura_codigo: string | null;
+  tipo_persona: string;
+  carrera_nombre?: string | null;
+  periodo_codigo?: string | null;
+}
+
+export interface FiltroEstudiantes {
+  matricula?: string;
+  codigo_lector?: string;
+  activo?: boolean;
+}
+
+// ---------- Cafeterías / periodos ----------
+export interface Cafeteria {
+  id: number;
+  nombre: string;
+  activa: boolean;
+}
+
+export type NombreServicio = 'desayuno' | 'comida';
+
+export interface TipoServicioOut {
+  id: number;
+  nombre: NombreServicio;
+  hora_inicio: string;
+  hora_fin: string;
+}
+
+export interface Periodo {
+  id: number;
+  nombre: string;
+  fecha_inicio: string;
+  fecha_fin: string;
+  max_faltas: number;
+  umbral_alerta: number;
+  activo: boolean;
+}
+
+export interface Parcial {
+  id: number;
+  periodo_id: number;
+  numero: number;
+  fecha_inicio: string;
+  fecha_fin: string;
+}
+
+export interface DiaInhabil {
+  id: number;
+  periodo_id: number;
+  fecha_inicio: string;
+  fecha_fin: string;
+  motivo: string | null;
+}
+
+export interface PeriodoCafeteria {
+  periodo_id: number;
+  cafeteria_id: number;
+  cupo: number;
+}
+
+// ---------- Becas ----------
+export type EstatusBeca = 'activa' | 'pendiente_baja' | 'cancelada' | 'finalizada';
+
+export interface Beca {
+  id: number;
+  estudiante_id: number;
+  periodo_id: number;
+  cafeteria_id: number;
+  estatus: EstatusBeca;
+  fecha_activacion: string | null;
+  fecha_cancelacion: string | null;
+  motivo: string | null;
+}
+
+// ---------- Faltas ----------
+export interface FaltaOut {
+  id: number;
+  beca_id: number;
+  tipo_servicio_id: number;
+  fecha: string;
+  anulada: boolean;
+  justificada: boolean;
+  permiso_id: number | null;
+}
+
+export interface FiltroFaltas {
+  estudiante_id?: number;
+  periodo_id?: number;
+  fecha_desde?: string;
+  fecha_hasta?: string;
+}
+
+// ---------- Permisos / justificaciones ----------
+export type EstatusPermiso = 'pendiente' | 'autorizado' | 'rechazado';
+
+export interface PermisoCreate {
+  justificante_url?: string | null;
+  motivo?: string | null;
+}
+
+export interface PermisoOut {
+  id: number;
+  beca_id: number;
+  falta_id: number;
+  estatus: EstatusPermiso;
+  justificante_url: string | null;
+  motivo: string | null;
+  autorizado_por: number | null;
+  autorizado_at: string | null;
+}
+
+// ---------- Lista de espera ----------
+export type EstatusLista = 'esperando' | 'promovido' | 'descartado';
+
+export interface ListaEspera {
+  id: number;
+  periodo_id: number;
+  nombres: string;
+  apellidos: string;
+  matricula: string | null;
+  contacto: string | null;
+  posicion: number;
+  estatus: EstatusLista;
+}
+
+// ---------- Alertas ----------
+export type TipoAlerta = 'riesgo' | 'baja';
+export type EstatusAlerta = 'pendiente' | 'atendida';
+
+export interface Alerta {
+  id: number;
+  beca_id: number;
+  tipo: TipoAlerta;
+  estatus: EstatusAlerta;
+  creada_en: string;
+  atendida_por: number | null;
+  atendida_en: string | null;
+}
+
+// ---------- Auditoría ----------
+export interface Auditoria {
+  id: number;
+  usuario_id: number | null;
+  accion: string;
+  entidad: string;
+  entidad_id: number | null;
+  detalle: Record<string, unknown>;
+  creado_en: string;
+}
+
+// ---------- Facial / asistencia (tablas existen; API pendiente) ----------
+export type ResultadoVerificacion = 'exitoso' | 'fallido' | 'no_encontrado' | 'duplicado';
+export type MetodoIdentificacion = 'credencial' | 'matricula_manual' | 'rostro';
+export type OrigenAsistencia = 'normal' | 'contingencia';
+
+export interface Rostro {
+  id: number;
+  estudiante_id: number;
+  version_modelo: string;
+  calidad: number;
+  creado_en: string;
+}
+
+export interface Asistencia {
+  id: number;
+  beca_id: number;
+  cafeteria_id: number;
+  tipo_servicio_id: number;
+  fecha: string;
+  fecha_hora: string;
+  metodo_identificacion: MetodoIdentificacion;
+  origen: OrigenAsistencia;
+  motivo: string | null;
+}
+
+// ---------- Errores API ----------
+/** Error uniforme de la capa de datos. Backend FastAPI usa `{ detail }`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+    readonly body?: unknown,
+  ) {
+    super(detail);
+    this.name = 'ApiError';
+  }
+}

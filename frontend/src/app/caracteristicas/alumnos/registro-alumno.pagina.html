@@ -1,0 +1,141 @@
+<div class="mx-auto max-w-4xl space-y-6">
+  <a routerLink="/admin/alumnos" class="flex items-center gap-2 text-sm font-semibold text-primario"
+    ><app-icono nombre="izquierda" [tamano]="17" />{{ MENSAJES.alumnos.volver }}</a
+  >
+
+  <div
+    class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center sm:gap-4"
+    role="list"
+  >
+    @for (paso of pasos; track paso; let indice = $index) {
+      <div class="flex items-center gap-3" role="listitem">
+        <span
+          class="grid size-9 place-items-center rounded-full text-sm font-bold"
+          [class]="
+            pasoActivo() === indice ? 'bg-primario text-white' : 'bg-primario-tinte text-primario'
+          "
+          [attr.aria-current]="pasoActivo() === indice ? 'step' : null"
+          >{{ indice + 1 }}</span
+        >
+        <span class="text-sm font-semibold">{{ paso }}</span>
+        @if (indice < pasos.length - 1) {
+          <span class="mx-2 hidden h-px w-20 bg-borde sm:block"></span>
+        }
+      </div>
+    }
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    @if (pasoActivo() === 0) {
+      <app-panel [titulo]="MENSAJES.registro.paseCredencial" subtitulo="Paso 1 · Credencial">
+        <div class="mx-auto max-w-xl p-4 text-center sm:p-8">
+          <app-icono nombre="credencial" [tamano]="52" />
+          <p id="codigo-lector-ayuda" class="mt-4 text-sm text-texto-suave">
+            {{ MENSAJES.registro.acerqueTarjeta }}
+          </p>
+          <label class="sr-only" for="codigo_lector">{{
+            MENSAJES.registro.codigoCredencial
+          }}</label>
+          <input
+            id="codigo_lector"
+            formControlName="codigo_lector"
+            class="mt-5 h-12 w-full rounded-control border border-borde-control bg-superficie px-4 text-center text-lg tracking-widest outline-none focus:border-primario"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="10"
+            [attr.aria-describedby]="'codigo-lector-ayuda'"
+            [placeholder]="MENSAJES.registro.codigoCredencial"
+            (keydown.enter)="alEnterCodigo($event)"
+          />
+          <button
+            type="button"
+            class="mt-4 text-sm font-semibold text-primario hover:underline"
+            (click)="avanzar()"
+          >
+            {{ MENSAJES.registro.sinCredencial }}
+          </button>
+        </div>
+      </app-panel>
+    }
+
+    @if (pasoActivo() === 1) {
+      <app-panel [titulo]="MENSAJES.registro.datos">
+        <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+          <label class="text-sm font-semibold text-texto"
+            >Matrícula<input
+              #matricula
+              id="matricula"
+              formControlName="matricula"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              type="text"
+          /></label>
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.registro.nombres
+            }}<input
+              formControlName="nombres"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              type="text"
+          /></label>
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.registro.apellidos
+            }}<input
+              formControlName="apellidos"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              type="text"
+          /></label>
+          <label class="text-sm font-semibold text-texto"
+            >Carrera<input
+              formControlName="carrera_nombre"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              type="text"
+          /></label>
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.registro.telefono
+            }}<input
+              formControlName="contacto"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              type="text"
+          /></label>
+          <p
+            class="flex items-start gap-2 rounded-lg bg-advertencia-tinte p-3 text-sm text-advertencia-texto sm:col-span-2"
+          >
+            <app-icono nombre="alerta" [tamano]="16" />{{ MENSAJES.registro.avisoCupo }}
+          </p>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2 border-t border-borde p-4">
+          <app-boton variante="secundario" (activar)="retroceder()">Atrás</app-boton>
+          <app-boton variante="secundario" [tipo]="'button'" (activar)="guardar()">{{
+            MENSAJES.registro.guardar
+          }}</app-boton>
+          <app-boton (activar)="avanzar()"
+            >{{ MENSAJES.registro.guardarRostro }}<app-icono nombre="derecha" [tamano]="16"
+          /></app-boton>
+        </div>
+      </app-panel>
+    }
+
+    @if (pasoActivo() === 2) {
+      <app-panel [titulo]="MENSAJES.registro.resumen">
+        <div class="p-5">
+          <p class="text-sm text-texto-suave">Revisa los datos antes de registrar.</p>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2 border-t border-borde p-4">
+          <app-boton variante="secundario" (activar)="retroceder()">Atrás</app-boton>
+          <app-boton [tipo]="'submit'" [cargando]="enviando()" [deshabilitado]="enviando()"
+            >Registrar alumno</app-boton
+          >
+        </div>
+      </app-panel>
+    }
+  </form>
+
+  @if (error()) {
+    <p class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto" role="alert">{{ error() }}</p>
+  }
+  @if (guardado()) {
+    <p class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
+      Alumno registrado.
+    </p>
+  }
+</div>
