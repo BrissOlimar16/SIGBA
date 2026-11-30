@@ -1,5 +1,7 @@
+import { Rol } from '@nucleo/dominio';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { EnlaceNavegacion } from '@nucleo/modelos';
+import { rutasPermitidas } from '@nucleo/seguridad';
 
 /**
  * Navegación del shell. Las `insignia` con números fijos se retiran por ser
@@ -20,3 +22,13 @@ export const NAVEGACION: EnlaceNavegacion[] = [
   { etiqueta: MENSAJES.navegacion[11], ruta: '/admin/configuracion', icono: 'configuracion' },
   { etiqueta: MENSAJES.navegacion[12], ruta: '/admin/bitacora', icono: 'bitacora' },
 ];
+
+/**
+ * Con `aplicarPermisos=false` (maqueta, `AuthService.enabled=false`) se muestra
+ * el menú completo como hasta ahora. En modo autenticado se filtra por rol.
+ */
+export function navegacionVisible(rol: Rol | null, aplicarPermisos: boolean): EnlaceNavegacion[] {
+  if (!aplicarPermisos) return NAVEGACION;
+  const permitidas = rutasPermitidas(rol);
+  return NAVEGACION.filter((enlace) => permitidas.includes(enlace.ruta));
+}

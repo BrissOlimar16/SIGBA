@@ -1,10 +1,14 @@
 import { inject } from '@angular/core';
-import { CanActivateFn } from '@angular/router';
+import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '@nucleo/auth/auth.service';
 
-/** Preparado. No se aplica en rutas todavía. */
-export const authGuard: CanActivateFn = () => {
+/**
+ * Preparado para la fase autenticada. Con `enabled=false` no bloquea (maqueta).
+ * Con `enabled=true` redirige a `/login` conservando el destino solicitado.
+ */
+export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
-  if (!auth.enabled()) return true;
-  return auth.autenticado();
+  if (!auth.enabled() || auth.autenticado()) return true;
+  const router = inject(Router);
+  return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };

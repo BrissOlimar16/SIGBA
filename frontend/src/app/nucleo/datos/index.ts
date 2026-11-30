@@ -1,4 +1,4 @@
-export { NAVEGACION } from './navegacion';
+export { NAVEGACION, navegacionVisible } from './navegacion';
 export { METRICAS } from './metricas';
 export { PAGINAS_GENERICAS } from './paginas-genericas';
 export { ENTREGAS_DESAYUNO, ENTREGAS_COMIDA } from './entregas';
