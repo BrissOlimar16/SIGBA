@@ -1,9 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { EstadoTerminal } from '@nucleo/modelos';
 import { BotonComponent } from '@compartido/interfaz/boton';
+import { CamaraService } from '@nucleo/camara/camara.service';
+import { TEXTO_CAMARA } from '@nucleo/camara/texto-camara';
+import { SonidosService } from '@nucleo/audio/sonidos.service';
+import { normalizarCodigo } from '@nucleo/teclado/codigo';
 
 type ClaveEstado = EstadoTerminal['clave'];
 
@@ -17,6 +31,11 @@ export class TerminalPagina {
   protected readonly MENSAJES = MENSAJES;
   protected readonly codigo = signal('');
   protected readonly estado = signal<ClaveEstado>('espera');
+  protected readonly procesando = signal(false);
+  protected readonly camara = inject(CamaraService);
+  protected readonly sonidos = inject(SonidosService);
+  protected readonly textoCamara = computed(() => TEXTO_CAMARA[this.camara.estado()]);
+  protected readonly camaraActiva = computed(() => this.camara.estado() === 'activa');
 
   private readonly estados: Record<ClaveEstado, EstadoTerminal> = {
     espera: {
@@ -61,34 +80,97 @@ export class TerminalPagina {
     },
   };
 
+  private readonly etiquetas: Record<ClaveEstado, string> = {
+    espera: MENSAJES.terminal.paseCredencial,
+    aprobado: MENSAJES.terminal.verAprobado,
+    aviso: MENSAJES.terminal.verAviso,
+    rechazo: MENSAJES.terminal.verRechazo,
+    'sin-conexion': MENSAJES.terminal.sinConexionBoton,
+  };
+
   protected readonly resultado = computed(() => this.estados[this.estado()]);
+  protected readonly etiquetaEstado = computed(
+    () => `${MENSAJES.terminal.estado}: ${this.etiquetas[this.estado()]}`,
+  );
   protected readonly clasesPantalla = computed(
     () => `fixed inset-0 z-50 flex flex-col ${this.resultado().fondo}`,
   );
+  protected readonly clasesControl = computed(() =>
+    [
+      'inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors',
+      this.esEspera()
+        ? 'border border-borde-control bg-superficie text-texto-suave hover:bg-fondo'
+        : 'border border-white/20 bg-white/10 text-white hover:bg-white/20',
+    ].join(' '),
+  );
   protected readonly esEspera = computed(() => this.estado() === 'espera');
+
+  private readonly entradaCodigo = viewChild<ElementRef<HTMLInputElement>>('entradaCodigo');
+  private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    effect(() => {
+      const entrada = this.entradaCodigo();
+      if (this.esEspera() && entrada) {
+        queueMicrotask(() => this.enfocarSiCorresponde(entrada.nativeElement));
+      } else if (!this.esEspera()) {
+        this.camara.detener();
+      }
+    });
+    this.destroyRef.onDestroy(() => this.camara.detener());
+  }
 
   protected procesar(evento: Event): void {
     evento.preventDefault();
-    const valor = this.codigo().trim();
+    if (this.procesando()) return;
+    const valor = normalizarCodigo(this.codigo());
     if (!valor) return;
-    this.estado.set(
-      valor.endsWith('4')
-        ? 'aprobado'
-        : valor.endsWith('5')
-          ? 'aviso'
-          : valor.endsWith('9')
-            ? 'sin-conexion'
-            : 'rechazo',
-    );
+    this.procesando.set(true);
+    this.estado.set(this.clavePorCodigo(valor));
     this.codigo.set('');
+    this.sonidos.reproducir(this.estado());
   }
 
   protected actualizarCodigo(evento: Event): void {
-    this.codigo.set((evento.target as HTMLInputElement).value);
+    const entrada = evento.target as HTMLInputElement;
+    const valor = normalizarCodigo(entrada.value);
+    entrada.value = valor;
+    this.codigo.set(valor);
   }
 
   protected forzar(estado: ClaveEstado): void {
+    if (estado !== 'espera' && this.procesando()) return;
     this.estado.set(estado);
     this.codigo.set('');
+    this.procesando.set(estado !== 'espera');
+    if (estado !== 'espera') this.sonidos.reproducir(estado);
+  }
+
+  protected alternarCamara(): void {
+    const elemento = this.video()?.nativeElement;
+    if (!elemento) return;
+    if (this.camara.estado() === 'activa' || this.camara.estado() === 'solicitando') {
+      this.camara.detener();
+      return;
+    }
+    void this.camara.conectar(elemento);
+  }
+
+  private clavePorCodigo(valor: string): ClaveEstado {
+    if (valor.endsWith('4')) return 'aprobado';
+    if (valor.endsWith('5')) return 'aviso';
+    if (valor.endsWith('9')) return 'sin-conexion';
+    return 'rechazo';
+  }
+
+  private enfocarSiCorresponde(entrada: HTMLInputElement): void {
+    if (document.activeElement === entrada) return;
+    const activo = document.activeElement;
+    // Si el usuario está en un control que sigue en pantalla (cámara, sonido,
+    // menú), no le robamos el foco. Solo lo recuperamos si quedó en el body o
+    // en un botón de resultado que ya fue eliminado al volver a espera.
+    if (activo instanceof HTMLElement && activo !== document.body && activo.isConnected) return;
+    entrada.focus();
   }
 }

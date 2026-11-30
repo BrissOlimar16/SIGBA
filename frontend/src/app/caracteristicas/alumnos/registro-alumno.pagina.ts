@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BotonComponent } from '@compartido/interfaz/boton';
@@ -7,6 +15,7 @@ import { PanelComponent } from '@compartido/interfaz/panel';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { ESTUDIANTES_REPOSITORY } from '@nucleo/repositorios';
 import { ApiError } from '@nucleo/dominio';
+import { esEnter, normalizarCodigo } from '@nucleo/teclado/codigo';
 
 @Component({
   selector: 'app-registro-alumno-pagina',
@@ -28,6 +37,10 @@ export class RegistroAlumnoPagina {
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly guardado = signal(false);
+  protected readonly pasando = signal(false);
+
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly matricula = viewChild<ElementRef<HTMLInputElement>>('matricula');
 
   protected readonly form = this.fb.nonNullable.group({
     codigo_lector: ['', [Validators.pattern(/^\d{10}$/)]],
@@ -44,6 +57,27 @@ export class RegistroAlumnoPagina {
   }
   protected retroceder(): void {
     this.pasoActivo.update((v) => Math.max(v - 1, 0));
+  }
+
+  /** Enter del lector: avanza de paso una sola vez y deja el foco en Matrícula. */
+  protected alEnterCodigo(evento: Event): void {
+    if (!esEnter(evento as KeyboardEvent)) return;
+    evento.preventDefault();
+    if (this.pasando() || this.pasoActivo() !== 0) return;
+
+    const control = this.form.controls.codigo_lector;
+    const codigo = normalizarCodigo(control.value);
+    control.setValue(codigo, { emitEvent: false });
+    if (codigo.length !== 10) {
+      control.markAsTouched();
+      return;
+    }
+
+    this.pasando.set(true);
+    this.avanzar();
+    this.cdr.detectChanges();
+    this.matricula()?.nativeElement.focus();
+    this.pasando.set(false);
   }
 
   protected async guardar(): Promise<void> {

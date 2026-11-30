@@ -1,9 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { BotonComponent } from '@compartido/interfaz/boton';
 import { DistintivoEstadoComponent } from '@compartido/interfaz/distintivo-estado';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { PanelComponent } from '@compartido/interfaz/panel';
 import { MENSAJES } from '@nucleo/mensajes.es';
+import { CamaraService } from '@nucleo/camara/camara.service';
+import { TEXTO_CAMARA } from '@nucleo/camara/texto-camara';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,17 +27,45 @@ export class EnrolamientoPagina {
   protected readonly consentimiento = signal(false);
   protected readonly capturas = signal(0);
   protected readonly mensaje = signal('');
+  protected readonly camara = inject(CamaraService);
+  protected readonly ultimoFotograma = this.camara.ultimoFotograma;
   protected readonly tituloCapturas = computed(
     () => `${MENSAJES.enrolamiento.capturas} (${this.capturas()}/3)`,
   );
+  protected readonly camaraActiva = computed(() => this.camara.estado() === 'activa');
+  protected readonly textoCamara = computed(() => TEXTO_CAMARA[this.camara.estado()]);
+
+  private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.camara.detener());
+  }
+
+  protected alternarCamara(): void {
+    const elemento = this.video()?.nativeElement;
+    if (!elemento) return;
+    if (this.camara.estado() === 'activa' || this.camara.estado() === 'solicitando') {
+      this.camara.detener();
+      return;
+    }
+    void this.camara.conectar(elemento);
+  }
+
+  protected reiniciar(): void {
+    this.capturas.set(0);
+    this.mensaje.set('');
+  }
 
   protected capturar(): void {
     if (!this.consentimiento()) {
       this.mensaje.set(MENSAJES.enrolamiento.avisoCapturas);
       return;
     }
+    const elemento = this.video()?.nativeElement;
+    const fotograma = elemento ? this.camara.capturarFotograma(elemento) : false;
     this.capturas.update((valor) => Math.min(valor + 1, 3));
-    this.mensaje.set('');
+    this.mensaje.set(fotograma ? MENSAJES.camara.fotograma : MENSAJES.camara.demo);
   }
 
   protected guardar(): void {
