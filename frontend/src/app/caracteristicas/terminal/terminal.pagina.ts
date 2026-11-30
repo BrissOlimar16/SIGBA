@@ -6,20 +6,32 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { MENSAJES } from '@nucleo/mensajes.es';
-import { EstadoTerminal } from '@nucleo/modelos';
+import { EstadoTerminal, NombreIcono } from '@nucleo/modelos';
 import { BotonComponent } from '@compartido/interfaz/boton';
 import { CamaraService } from '@nucleo/camara/camara.service';
 import { TEXTO_CAMARA } from '@nucleo/camara/texto-camara';
 import { SonidosService } from '@nucleo/audio/sonidos.service';
 import { normalizarCodigo } from '@nucleo/teclado/codigo';
+import { ResultadoVerificacion } from '@nucleo/dominio';
+import { FACIAL_REPOSITORY } from '@nucleo/repositorios';
 
 type ClaveEstado = EstadoTerminal['clave'];
+type EstadoFacial =
+  | 'omitido'
+  | 'capturando'
+  | 'validando'
+  | 'validado'
+  | 'sinCamara'
+  | 'sinFotograma'
+  | 'fallido'
+  | 'error';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,10 +44,45 @@ export class TerminalPagina {
   protected readonly codigo = signal('');
   protected readonly estado = signal<ClaveEstado>('espera');
   protected readonly procesando = signal(false);
+  protected readonly estadoFacial = signal<EstadoFacial>('omitido');
+  protected readonly latenciaMs = signal<number | null>(null);
+  protected readonly modoDemo = signal(false);
+
+  /** Configurables desde la ruta o desde specs; defaults = maqueta offline. */
+  protected readonly requiereValidacionFacial = input(true);
+  protected readonly permitirFallbackLocal = input(true);
+  protected readonly umbralLatenciaMs = input(2000);
+
   protected readonly camara = inject(CamaraService);
   protected readonly sonidos = inject(SonidosService);
   protected readonly textoCamara = computed(() => TEXTO_CAMARA[this.camara.estado()]);
   protected readonly camaraActiva = computed(() => this.camara.estado() === 'activa');
+  protected readonly requiereReanudar = computed(() => {
+    const estado = this.camara.estado();
+    return estado === 'pausada' || estado === 'desconectada';
+  });
+  protected readonly cumpleUmbral = computed(() => {
+    const latencia = this.latenciaMs();
+    return latencia === null || latencia < this.umbralLatenciaMs();
+  });
+  protected readonly textoFacial = computed(() => MENSAJES.facial[this.estadoFacial()]);
+  protected readonly iconoFacial = computed<NombreIcono>(() => {
+    switch (this.estadoFacial()) {
+      case 'validado':
+        return 'correcto';
+      case 'sinCamara':
+        return 'camara';
+      case 'sinFotograma':
+      case 'validando':
+      case 'capturando':
+        return 'escudo';
+      case 'fallido':
+      case 'error':
+        return 'alerta';
+      default:
+        return 'informacion';
+    }
+  });
 
   private readonly estados: Record<ClaveEstado, EstadoTerminal> = {
     espera: {
@@ -105,9 +152,11 @@ export class TerminalPagina {
   );
   protected readonly esEspera = computed(() => this.estado() === 'espera');
 
+  private readonly facial = inject(FACIAL_REPOSITORY);
   private readonly entradaCodigo = viewChild<ElementRef<HTMLInputElement>>('entradaCodigo');
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly destroyRef = inject(DestroyRef);
+  private destruido = false;
 
   constructor() {
     effect(() => {
@@ -118,18 +167,38 @@ export class TerminalPagina {
         this.camara.detener();
       }
     });
-    this.destroyRef.onDestroy(() => this.camara.detener());
+    this.destroyRef.onDestroy(() => {
+      this.destruido = true;
+      this.camara.detener();
+    });
   }
 
-  protected procesar(evento: Event): void {
+  protected async procesar(evento: Event): Promise<void> {
     evento.preventDefault();
     if (this.procesando()) return;
     const valor = normalizarCodigo(this.codigo());
     if (!valor) return;
+
     this.procesando.set(true);
-    this.estado.set(this.clavePorCodigo(valor));
-    this.codigo.set('');
-    this.sonidos.reproducir(this.estado());
+    this.modoDemo.set(false);
+    this.latenciaMs.set(null);
+    try {
+      const clave = this.clavePorCodigo(valor);
+      const resultado = await this.validarFacial(valor, clave);
+      if (!this.destruido) this.estado.set(resultado);
+    } catch {
+      if (!this.destruido) {
+        // Volvemos a espera con el código intacto para permitir reintentar.
+        this.estadoFacial.set('error');
+        this.estado.set('espera');
+        this.procesando.set(false);
+      }
+    } finally {
+      if (!this.destruido && this.estado() !== 'espera') {
+        this.codigo.set('');
+        this.sonidos.reproducir(this.estado());
+      }
+    }
   }
 
   protected actualizarCodigo(evento: Event): void {
@@ -144,6 +213,9 @@ export class TerminalPagina {
     this.estado.set(estado);
     this.codigo.set('');
     this.procesando.set(estado !== 'espera');
+    this.estadoFacial.set('omitido');
+    this.latenciaMs.set(null);
+    this.modoDemo.set(estado !== 'espera');
     if (estado !== 'espera') this.sonidos.reproducir(estado);
   }
 
@@ -155,6 +227,57 @@ export class TerminalPagina {
       return;
     }
     void this.camara.conectar(elemento);
+  }
+
+  protected async reanudarCamara(): Promise<void> {
+    await this.camara.reanudar(this.video()?.nativeElement);
+  }
+
+  private async validarFacial(codigo: string, claveBase: ClaveEstado): Promise<ClaveEstado> {
+    if (!this.requiereValidacionFacial()) {
+      this.estadoFacial.set('omitido');
+      return claveBase;
+    }
+
+    const elemento = this.video()?.nativeElement;
+    if (!elemento || this.camara.estado() !== 'activa') {
+      this.estadoFacial.set('sinCamara');
+      return this.aplicarFallback(claveBase);
+    }
+
+    this.estadoFacial.set('capturando');
+    const fotograma = this.camara.capturarFotograma(elemento);
+    if (!fotograma) {
+      this.estadoFacial.set('sinFotograma');
+      return this.aplicarFallback(claveBase);
+    }
+
+    this.estadoFacial.set('validando');
+    const inicio = performance.now();
+    let resultado: ResultadoVerificacion;
+    try {
+      resultado = await this.facial.validar({ codigo_lector: codigo, fotograma });
+    } finally {
+      this.latenciaMs.set(Math.round(performance.now() - inicio));
+    }
+    if (this.destruido) return claveBase;
+
+    if (resultado === 'exitoso') {
+      this.estadoFacial.set('validado');
+      return claveBase;
+    }
+    if (resultado === 'duplicado') {
+      this.estadoFacial.set('validado');
+      return 'aviso';
+    }
+    this.estadoFacial.set('fallido');
+    return 'rechazo';
+  }
+
+  private aplicarFallback(claveBase: ClaveEstado): ClaveEstado {
+    if (!this.permitirFallbackLocal()) return 'rechazo';
+    this.modoDemo.set(true);
+    return claveBase;
   }
 
   private clavePorCodigo(valor: string): ClaveEstado {

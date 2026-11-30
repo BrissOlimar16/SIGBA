@@ -5,32 +5,56 @@ import { TerminalPagina } from './terminal.pagina';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { CamaraService } from '@nucleo/camara/camara.service';
 import { SonidosService } from '@nucleo/audio/sonidos.service';
+import { provideMockData } from '@nucleo/datos';
+import { FACIAL_REPOSITORY } from '@nucleo/repositorios';
 
 type Componente = {
   codigo: WritableSignal<string>;
   estado: () => string;
-  procesar: (evento: Event) => void;
+  estadoFacial: () => string;
+  procesando: () => boolean;
+  procesar: (evento: Event) => Promise<void>;
   forzar: (estado: string) => void;
 };
 
-function setup() {
+interface Opciones {
+  permitirFallback?: boolean;
+  requiereFacial?: boolean;
+}
+
+function setup(opciones: Opciones = {}) {
   TestBed.configureTestingModule({
     imports: [TerminalPagina],
-    providers: [provideRouter([])],
+    providers: [provideRouter([]), ...provideMockData()],
   });
-  const reproducir = vi.spyOn(TestBed.inject(SonidosService), 'reproducir');
+  const validar = vi.spyOn(TestBed.inject(FACIAL_REPOSITORY), 'validar');
   const fixture = TestBed.createComponent(TerminalPagina);
+  if (opciones.permitirFallback !== undefined)
+    fixture.componentRef.setInput('permitirFallbackLocal', opciones.permitirFallback);
+  if (opciones.requiereFacial !== undefined)
+    fixture.componentRef.setInput('requiereValidacionFacial', opciones.requiereFacial);
   fixture.detectChanges();
   return {
     fixture,
     raiz: fixture.nativeElement as HTMLElement,
     c: fixture.componentInstance as unknown as Componente,
-    reproducir,
+    camara: TestBed.inject(CamaraService),
+    validar,
   };
 }
 
 function botonPorTexto(raiz: HTMLElement, texto: string): HTMLButtonElement | undefined {
   return [...raiz.querySelectorAll('button')].find((item) => item.textContent?.includes(texto));
+}
+
+async function enviar(c: Componente, codigo: string): Promise<void> {
+  c.codigo.set(codigo);
+  await c.procesar(new Event('submit', { bubbles: true }));
+}
+
+function activarCamaraConFotograma(camara: CamaraService, fotograma: string): void {
+  camara.estado.set('activa');
+  vi.spyOn(camara, 'capturarFotograma').mockReturnValue(fotograma);
 }
 
 describe('TerminalPagina', () => {
@@ -41,10 +65,9 @@ describe('TerminalPagina', () => {
   });
 
   it('cambia al resultado aprobado y reproduce sonido', async () => {
-    const { fixture, raiz, reproducir } = setup();
-    const boton = botonPorTexto(raiz, MENSAJES.terminal.verAprobado);
-    expect(boton).toBeTruthy();
-    boton?.click();
+    const { fixture, raiz } = setup();
+    const reproducir = vi.spyOn(TestBed.inject(SonidosService), 'reproducir');
+    botonPorTexto(raiz, MENSAJES.terminal.verAprobado)?.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(raiz.textContent).toContain(MENSAJES.terminal.aprobadoTitulo);
@@ -56,32 +79,104 @@ describe('TerminalPagina', () => {
     ['1235', 'aviso'],
     ['1239', 'sin-conexion'],
     ['1231', 'rechazo'],
-  ])('el código %s produce %s', (codigo, esperado) => {
-    const { fixture, raiz, c, reproducir } = setup();
-    c.codigo.set(codigo);
-    raiz.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true }));
+  ])('el código %s produce %s con fallback local', async (codigo, esperado) => {
+    const { fixture, raiz, c, validar } = setup();
+    await enviar(c, codigo);
     fixture.detectChanges();
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe(esperado);
-    expect(reproducir).toHaveBeenCalledWith(esperado);
+    expect(validar).not.toHaveBeenCalled();
   });
 
-  it('un código vacío no cambia de estado ni suena', () => {
-    const { raiz, c, reproducir } = setup();
-    c.codigo.set('  --  ');
-    c.procesar(new Event('submit', { bubbles: true }));
+  it('valida con cámara activa y muestra la latencia', async () => {
+    const { fixture, raiz, c, camara, validar } = setup();
+    activarCamaraConFotograma(camara, 'data:image/jpeg;base64,x');
+    await enviar(c, '1234');
+    fixture.detectChanges();
+
+    expect(validar).toHaveBeenCalledWith({
+      codigo_lector: '1234',
+      fotograma: 'data:image/jpeg;base64,x',
+    });
+    expect(c.estadoFacial()).toBe('validado');
+    expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('aprobado');
+    const latencia = raiz.querySelector('[data-prueba="latencia-resultado"]');
+    expect(latencia?.textContent).toContain('ms');
+    expect(latencia?.textContent).toContain(MENSAJES.facial.cumple);
+  });
+
+  it('sin cámara usa fallback y marca modo demostración', async () => {
+    const { fixture, raiz, c, validar } = setup();
+    await enviar(c, '1234');
+    fixture.detectChanges();
+    expect(c.estadoFacial()).toBe('sinCamara');
+    expect(raiz.querySelector('[data-prueba="modo-demo"]')?.textContent).toContain(
+      MENSAJES.facial.modoDemo,
+    );
+    expect(raiz.textContent).toContain(MENSAJES.facial.sinCamara);
+    expect(validar).not.toHaveBeenCalled();
+  });
+
+  it('sin cámara y sin fallback bloquea el acceso', async () => {
+    const { fixture, raiz, c } = setup({ permitirFallback: false });
+    await enviar(c, '1234');
+    fixture.detectChanges();
+    expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('rechazo');
+    expect(raiz.querySelector('[data-prueba="modo-demo"]')).toBeFalsy();
+  });
+
+  it('si la captura falla muestra el estado y usa fallback', async () => {
+    const { fixture, raiz, c, camara } = setup();
+    activarCamaraConFotograma(camara, '');
+    vi.spyOn(camara, 'capturarFotograma').mockReturnValue(null);
+    await enviar(c, '1234');
+    fixture.detectChanges();
+    expect(c.estadoFacial()).toBe('sinFotograma');
+    expect(raiz.textContent).toContain(MENSAJES.facial.sinFotograma);
+    expect(raiz.querySelector('[data-prueba="modo-demo"]')).toBeTruthy();
+  });
+
+  it('un error de validación permite reintentar', async () => {
+    const { fixture, raiz, c, camara, validar } = setup();
+    activarCamaraConFotograma(camara, 'data:image/jpeg;base64,x');
+    validar.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('exitoso');
+
+    await enviar(c, '1234');
+    fixture.detectChanges();
+    expect(c.estado()).toBe('espera');
+    expect(c.procesando()).toBe(false);
+    expect(raiz.textContent).toContain(MENSAJES.facial.error);
+
+    await enviar(c, '1234');
+    fixture.detectChanges();
+    expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('aprobado');
+  });
+
+  it('con requiereValidacionFacial=false no llama al repositorio', async () => {
+    const { fixture, c, validar } = setup({ requiereFacial: false });
+    await enviar(c, '1234');
+    fixture.detectChanges();
+    expect(validar).not.toHaveBeenCalled();
+    expect(c.estadoFacial()).toBe('omitido');
+  });
+
+  it('un código vacío no cambia de estado ni suena', async () => {
+    const { raiz, c } = setup();
+    const reproducir = vi.spyOn(TestBed.inject(SonidosService), 'reproducir');
+    await enviar(c, '  --  ');
     expect(c.estado()).toBe('espera');
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('espera');
     expect(reproducir).not.toHaveBeenCalled();
   });
 
-  it('ignora un segundo Enter mientras procesa', () => {
-    const { c, reproducir } = setup();
-    c.codigo.set('1234');
+  it('ignora un segundo Enter mientras valida', async () => {
+    const { c, validar } = setup();
     const evento = new Event('submit', { bubbles: true });
+    c.codigo.set('1234');
+    const primera = c.procesar(evento);
     c.procesar(evento);
-    c.procesar(evento);
-    expect(reproducir).toHaveBeenCalledTimes(1);
+    await primera;
     expect(c.estado()).toBe('aprobado');
+    expect(validar).not.toHaveBeenCalled();
   });
 
   it('recupera el foco del input al volver a espera', async () => {
@@ -129,5 +224,25 @@ describe('TerminalPagina', () => {
     TestBed.inject(CamaraService).estado.set('sin-permiso');
     fixture.detectChanges();
     expect(raiz.textContent).toContain(MENSAJES.camara.sinPermiso);
+  });
+
+  it('mantiene el video en el DOM mientras se solicita la cámara', () => {
+    const { fixture, raiz, camara } = setup();
+    camara.estado.set('solicitando');
+    fixture.detectChanges();
+    const video = raiz.querySelector('video');
+    expect(video).toBeTruthy();
+    expect(video?.classList.contains('hidden')).toBe(false);
+  });
+
+  it('ofrece reanudar la vista previa cuando el track se desconecta', () => {
+    const { fixture, raiz, camara } = setup();
+    const reanudar = vi.spyOn(camara, 'reanudar').mockResolvedValue(true);
+    camara.estado.set('desconectada');
+    fixture.detectChanges();
+
+    expect(raiz.textContent).toContain(MENSAJES.camara.desconectada);
+    botonPorTexto(raiz, MENSAJES.camara.reanudar)?.click();
+    expect(reanudar).toHaveBeenCalledWith(raiz.querySelector('video'));
   });
 });

@@ -49,11 +49,10 @@
         muted
         playsinline
         class="size-full object-cover"
-        [class.hidden]="!camaraActiva()"
         [attr.aria-label]="MENSAJES.enrolamiento.vistaCamara"
       ></video>
       @if (!camaraActiva()) {
-        <div class="absolute inset-0 grid place-items-center">
+        <div class="absolute inset-0 grid place-items-center bg-black/40">
           <div
             class="grid size-32 place-items-center rounded-[50%] border-2 border-dashed border-white/70 text-white/70 sm:size-44"
           >
@@ -78,6 +77,17 @@
     >
       {{ textoCamara() }}
     </p>
+    @if (requiereReanudar()) {
+      <div class="px-5 pb-2">
+        <button
+          type="button"
+          class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-borde-control bg-superficie px-4 text-sm font-semibold text-texto hover:bg-fondo"
+          (click)="reanudarCamara()"
+        >
+          <app-icono nombre="repetir" [tamano]="16" />{{ MENSAJES.camara.reanudar }}
+        </button>
+      </div>
+    }
     <div class="flex flex-wrap justify-center gap-3 px-5 pb-5">
       <app-boton variante="secundario" (activar)="reiniciar()">
         <app-icono nombre="repetir" [tamano]="16" />{{ MENSAJES.enrolamiento.repetirCaptura }}
@@ -111,9 +121,22 @@
           {{ control }}
         </p>
       }
-      <app-boton variante="secundario" clase="w-full" (activar)="guardar()">{{
-        MENSAJES.enrolamiento.guardar
-      }}</app-boton>
+      <p class="text-xs text-texto-suave" data-prueba="capturas-reales">
+        {{ MENSAJES.facial.capturasReales }}: {{ capturasReales() }}/3
+      </p>
+      @if (capturas() > capturasReales()) {
+        <p class="text-xs font-semibold text-advertencia-texto" data-prueba="modo-demo">
+          {{ MENSAJES.facial.modoDemo }}
+        </p>
+      }
+      <app-boton
+        variante="secundario"
+        clase="w-full"
+        [cargando]="guardando()"
+        [deshabilitado]="guardando()"
+        (activar)="guardar()"
+        >{{ MENSAJES.enrolamiento.guardar }}</app-boton
+      >
       @if (ultimoFotograma()) {
         <img
           class="w-full rounded-lg border border-borde"

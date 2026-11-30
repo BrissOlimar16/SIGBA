@@ -111,17 +111,60 @@
           class="mx-auto mt-4 w-full max-w-xs overflow-hidden rounded-xl border border-borde bg-superficie"
           [class.hidden]="camara.estado() === 'inactiva'"
         >
-          <video
-            #video
-            autoplay
-            muted
-            playsinline
-            class="aspect-[4/3] w-full object-cover"
-            [attr.aria-label]="MENSAJES.enrolamiento.vistaCamara"
-          ></video>
+          <div class="relative">
+            <video
+              #video
+              autoplay
+              muted
+              playsinline
+              class="aspect-[4/3] w-full object-cover"
+              [attr.aria-label]="MENSAJES.enrolamiento.vistaCamara"
+            ></video>
+            @if (!camaraActiva()) {
+              <div class="absolute inset-0 grid place-items-center bg-black/40 text-white">
+                <app-icono nombre="camara" [tamano]="32" />
+              </div>
+            }
+          </div>
           <p class="p-2 text-xs text-texto-suave" role="status" aria-live="polite">
             {{ textoCamara() }}
           </p>
+          @if (requiereReanudar()) {
+            <button
+              type="button"
+              class="mb-2 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-borde-control bg-superficie px-3 text-xs font-semibold text-texto-suave hover:bg-fondo"
+              (click)="reanudarCamara()"
+            >
+              <app-icono nombre="repetir" [tamano]="14" />{{ MENSAJES.camara.reanudar }}
+            </button>
+          }
+        </div>
+        <div
+          class="mx-auto mt-4 flex max-w-xl flex-col items-center gap-2"
+          data-prueba="estado-facial"
+        >
+          <p
+            class="inline-flex items-center gap-2 rounded-full border border-borde bg-superficie px-3 py-1.5 text-xs font-semibold text-texto-suave"
+            role="status"
+            aria-live="polite"
+          >
+            <app-icono [nombre]="iconoFacial()" [tamano]="14" />{{ textoFacial() }}
+          </p>
+          @if (modoDemo()) {
+            <p
+              class="rounded-full bg-advertencia-tinte px-3 py-1 text-xs font-semibold text-advertencia-texto"
+              data-prueba="modo-demo"
+            >
+              {{ MENSAJES.facial.modoDemo }}
+            </p>
+          }
+          @if (latenciaMs() !== null) {
+            <p class="text-xs text-texto-suave" data-prueba="latencia">
+              {{ MENSAJES.facial.latencia }}: {{ latenciaMs() }} ms ·
+              {{ cumpleUmbral() ? MENSAJES.facial.cumple : MENSAJES.facial.excede }}
+              {{ umbralLatenciaMs() }} ms
+            </p>
+          }
         </div>
         <p class="mt-8 text-sm font-semibold text-texto-suave">
           {{ MENSAJES.terminal.entregasHoy }}: 128
@@ -163,11 +206,33 @@
       >
         <span class="size-2 rounded-full bg-current"></span>{{ etiquetaEstado() }}
       </p>
+      @if (estadoFacial() !== 'omitido') {
+        <p
+          class="inline-flex items-center gap-2 rounded-full border border-current px-3 py-1.5 text-sm font-semibold"
+          role="status"
+          aria-live="polite"
+          data-prueba="estado-facial-resultado"
+        >
+          <app-icono [nombre]="iconoFacial()" [tamano]="15" />{{ textoFacial() }}
+        </p>
+      }
+      @if (modoDemo()) {
+        <p class="text-sm font-semibold underline" data-prueba="modo-demo">
+          {{ MENSAJES.facial.modoDemo }}
+        </p>
+      }
       <h1 class="max-w-5xl text-[clamp(2rem,8vw,5rem)] font-bold leading-tight">
         {{ resultado().titulo }}
       </h1>
       <p class="text-2xl font-semibold sm:text-4xl">{{ resultado().mensaje }}</p>
       <p class="max-w-2xl text-base opacity-90 sm:text-lg">{{ resultado().detalle }}</p>
+      @if (latenciaMs() !== null) {
+        <p class="text-sm opacity-80" data-prueba="latencia-resultado">
+          {{ MENSAJES.facial.latencia }}: {{ latenciaMs() }} ms ·
+          {{ cumpleUmbral() ? MENSAJES.facial.cumple : MENSAJES.facial.excede }}
+          {{ umbralLatenciaMs() }} ms
+        </p>
+      }
       <app-boton variante="secundario" clase="mt-4" (activar)="forzar('espera')">
         {{ MENSAJES.volverEspera }}
       </app-boton>
