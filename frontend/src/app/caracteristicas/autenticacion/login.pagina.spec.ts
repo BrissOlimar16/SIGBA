@@ -65,6 +65,23 @@ describe('LoginPagina', () => {
     expect(nav).toHaveBeenCalledWith(['/admin/inicio']);
   });
 
+  it('un usuario cafetería navega a /terminal', async () => {
+    const repo = new MockAuthRepository();
+    const f = setup({
+      login: async () => repo.login({ username: 'cafeteria', password: 'x' }),
+    });
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const c = f.componentInstance as unknown as {
+      form: { setValue: (v: { username: string; password: string }) => void };
+      enviar: () => Promise<void>;
+    };
+    c.form.setValue({ username: 'cafeteria', password: 'x' });
+    await c.enviar();
+
+    expect(nav).toHaveBeenCalledWith(['/terminal']);
+  });
+
   it('MockAuthRepository sin backend', async () => {
     const r = new MockAuthRepository();
     const t = await r.login({ username: 'u', password: 'p' });

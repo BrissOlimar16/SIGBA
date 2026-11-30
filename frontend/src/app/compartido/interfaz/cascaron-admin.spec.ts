@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { CascaronAdmin } from './cascaron-admin';
-import { AuthService, provideAuth } from '@nucleo/auth';
+import { AuthService, TokenStorage, crearTokensMock, provideAuth } from '@nucleo/auth';
 import { provideMockData, NAVEGACION } from '@nucleo/datos';
 import { MENSAJES } from '@nucleo/mensajes.es';
 
@@ -45,5 +45,20 @@ describe('CascaronAdmin', () => {
     expect(logout).toHaveBeenCalled();
     expect(nav).toHaveBeenCalledWith(['/login']);
     expect(btn?.getAttribute('aria-label')).toBe(MENSAJES.cerrarSesion);
+  });
+
+  it('con rol cafeteria en modo autenticado oculta el menú de /admin', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CascaronAdmin],
+      providers: [provideRouter([]), ...provideMockData(), ...provideAuth()],
+    }).compileComponents();
+    TestBed.inject(AuthService).enabled.set(true);
+    TestBed.inject(TokenStorage).set(crearTokensMock('cafeteria'));
+
+    const f = TestBed.createComponent(CascaronAdmin);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('nav a span.flex-1')).toHaveLength(0);
+    expect(el.querySelector('a[href="/terminal"]')).toBeTruthy();
   });
 });
