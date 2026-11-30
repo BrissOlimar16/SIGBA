@@ -6,6 +6,7 @@ import {
   BECAS_REPOSITORY,
   CAFETERIAS_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
+  FACIAL_REPOSITORY,
   FALTAS_REPOSITORY,
   LISTA_ESPERA_REPOSITORY,
   PERIODOS_REPOSITORY,
@@ -15,6 +16,7 @@ import {
   USUARIOS_REPOSITORY,
 } from '@nucleo/repositorios';
 import { MockEstudiantesRepository } from './mocks/mock-estudiantes.repository';
+import { MockFacialRepository } from './mocks/mock-facial.repository';
 import {
   MockCafeteriasRepository,
   MockFaltasRepository,
@@ -61,6 +63,7 @@ export function provideMockData(): Provider[] {
       useValue: { listar: async () => [], porEstudiante: async () => [] },
     },
     { provide: ROSTROS_REPOSITORY, useValue: { porEstudiante: async () => [] } },
+    { provide: FACIAL_REPOSITORY, useClass: MockFacialRepository },
     { provide: ASISTENCIA_REPOSITORY, useValue: { listar: async () => [] } },
   ];
 }

@@ -10,4 +10,5 @@ export * from './auditoria.repository';
 export * from './usuarios.repository';
 export * from './becas.repository';
 export * from './rostros.repository';
+export * from './facial.repository';
 export * from './asistencia.repository';
