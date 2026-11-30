@@ -4,6 +4,11 @@ import { CamaraService, EstadoCamara } from './camara.service';
 interface TrackFalso {
   stop: ReturnType<typeof vi.fn>;
   onended: (() => void) | null;
+  readyState: 'live' | 'ended';
+}
+
+function crearTrack(): TrackFalso {
+  return { stop: vi.fn(), onended: null, readyState: 'live' };
 }
 
 function crearStream(track: TrackFalso): MediaStream {
@@ -11,6 +16,15 @@ function crearStream(track: TrackFalso): MediaStream {
     getTracks: () => [track as unknown as MediaStreamTrack],
     getVideoTracks: () => [track as unknown as MediaStreamTrack],
   } as unknown as MediaStream;
+}
+
+function videoConFrames(): HTMLVideoElement {
+  const video = document.createElement('video');
+  Object.defineProperty(video, 'videoWidth', { configurable: true, value: 320 });
+  Object.defineProperty(video, 'videoHeight', { configurable: true, value: 240 });
+  Object.defineProperty(video, 'readyState', { configurable: true, value: 2 });
+  Object.defineProperty(video, 'paused', { configurable: true, value: false });
+  return video;
 }
 
 describe('CamaraService', () => {
@@ -32,6 +46,7 @@ describe('CamaraService', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     if (descriptorMediaDevices) {
       Object.defineProperty(navigator, 'mediaDevices', descriptorMediaDevices);
     } else {
@@ -45,18 +60,20 @@ describe('CamaraService', () => {
   });
 
   it('conecta el stream y libera los tracks al detener', async () => {
-    const track: TrackFalso = { stop: vi.fn(), onended: null };
+    const track = crearTrack();
     const stream = crearStream(track);
     getUserMedia.mockResolvedValue(stream);
     const servicio = TestBed.inject(CamaraService);
-    const video = document.createElement('video');
+    const video = videoConFrames();
 
     await expect(servicio.conectar(video)).resolves.toBe(true);
     expect(servicio.estado()).toBe('activa');
     expect(video.srcObject).toBe(stream);
+    expect(track.onended).toBeTypeOf('function');
 
     servicio.detener();
     expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(track.onended).toBeNull();
     expect(video.srcObject).toBeNull();
     expect(servicio.estado()).toBe('inactiva');
   });
@@ -83,20 +100,97 @@ describe('CamaraService', () => {
     expect(servicio.estado()).toBe('error');
   });
 
+  it('un track terminado libera el video y marca desconectada, no sin-dispositivo', async () => {
+    const track = crearTrack();
+    getUserMedia.mockResolvedValue(crearStream(track));
+    const servicio = TestBed.inject(CamaraService);
+    const video = videoConFrames();
+    await servicio.conectar(video);
+
+    track.onended?.();
+
+    expect(video.srcObject).toBeNull();
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(servicio.ultimoFotograma()).toBeNull();
+    expect(servicio.estado()).toBe('desconectada');
+  });
+
+  it('sin fotogramas no finge que la cámara está activa', async () => {
+    vi.useFakeTimers();
+    getUserMedia.mockResolvedValue(crearStream(crearTrack()));
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(
+      Object.assign(new Error('autoplay'), { name: 'NotAllowedError' }),
+    );
+    const servicio = TestBed.inject(CamaraService);
+    const video = document.createElement('video');
+
+    const conexion = servicio.conectar(video);
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(conexion).resolves.toBe(false);
+
+    expect(servicio.estado()).toBe('pausada');
+    expect(video.srcObject).not.toBeNull();
+  });
+
+  it('ignora un segundo clic mientras hay una conexión en curso', async () => {
+    const track = crearTrack();
+    let resolver: (stream: MediaStream) => void = () => undefined;
+    getUserMedia.mockImplementation(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          resolver = resolve;
+        }),
+    );
+    const servicio = TestBed.inject(CamaraService);
+    const video = videoConFrames();
+
+    const primera = servicio.conectar(video);
+    const segunda = servicio.conectar(video);
+    resolver(crearStream(track));
+    await expect(Promise.all([primera, segunda])).resolves.toEqual([true, false]);
+
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(servicio.estado()).toBe('activa');
+  });
+
+  it('reanuda una vista previa pausada sin volver a pedir permiso', async () => {
+    getUserMedia.mockResolvedValue(crearStream(crearTrack()));
+    const servicio = TestBed.inject(CamaraService);
+    const video = videoConFrames();
+    await servicio.conectar(video);
+    servicio.estado.set('pausada');
+
+    await expect(servicio.reanudar(video)).resolves.toBe(true);
+
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(servicio.estado()).toBe('activa');
+  });
+
+  it('reanuda tras una desconexión pidiendo el dispositivo de nuevo', async () => {
+    getUserMedia.mockResolvedValue(crearStream(crearTrack()));
+    const servicio = TestBed.inject(CamaraService);
+    const video = videoConFrames();
+    await servicio.conectar(video);
+    servicio.detener();
+
+    await expect(servicio.reanudar(video)).resolves.toBe(true);
+
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(servicio.estado()).toBe('activa');
+  });
+
   it('captura un fotograma solo con la cámara activa', () => {
     const dibujar = vi.fn();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage: dibujar,
     } as unknown as CanvasRenderingContext2D);
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,x');
-    const video = document.createElement('video');
-    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 320 });
-    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 240 });
+    const video = videoConFrames();
     const servicio = TestBed.inject(CamaraService);
 
-    expect(servicio.capturarFotograma(video)).toBe(false);
+    expect(servicio.capturarFotograma(video)).toBeNull();
     servicio.estado.set('activa');
-    expect(servicio.capturarFotograma(video)).toBe(true);
+    expect(servicio.capturarFotograma(video)).toContain('data:image/jpeg');
     expect(dibujar).toHaveBeenCalledOnce();
     expect(servicio.ultimoFotograma()).toContain('data:image/jpeg');
   });
