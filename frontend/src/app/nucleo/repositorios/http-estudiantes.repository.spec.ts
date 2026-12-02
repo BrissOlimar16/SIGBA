@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { HttpEstudiantesRepository } from './http-estudiantes.repository';
-import { EstudianteOut } from '@nucleo/dominio';
+import { EstudianteOut, RegistroEstudianteOut } from '@nucleo/dominio';
 
 const e: EstudianteOut = {
   id: 1,
@@ -58,5 +58,42 @@ describe('HttpEstudiantesRepository (preparado, no registrado)', () => {
     );
     req.flush(e);
     expect(await p).toEqual(e);
+  });
+  it('GET externos filtra por rfid y nombres', async () => {
+    const p = repo.buscarExternos({ rfid: '1234567890', nombres: 'Ana', limite: 2 });
+    const req = http.expectOne(
+      (r) =>
+        r.url === '/api/estudiantes/externos' &&
+        r.params.get('rfid') === '1234567890' &&
+        r.params.get('nombres') === 'Ana' &&
+        r.params.get('limite') === '2',
+    );
+    req.flush([]);
+    expect(await p).toEqual([]);
+  });
+  it('POST registro envía periodo, cafetería y verificación', async () => {
+    const p = repo.registrar({
+      matricula: 'M',
+      nombres: 'A',
+      periodo_id: 16,
+      cafeteria_id: 13,
+      verificado_externo: true,
+    });
+    const req = http.expectOne('/api/estudiantes/registro');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      matricula: 'M',
+      nombres: 'A',
+      periodo_id: 16,
+      cafeteria_id: 13,
+      verificado_externo: true,
+    });
+    req.flush({
+      estudiante: e,
+      beca: null,
+      lista_espera_id: null,
+      mensaje: 'ok',
+    } satisfies RegistroEstudianteOut);
+    expect((await p).estudiante).toEqual(e);
   });
 });

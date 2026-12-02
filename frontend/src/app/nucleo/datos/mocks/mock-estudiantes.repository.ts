@@ -6,6 +6,8 @@ import {
   EstudianteCreate,
   EstudianteOut,
   EstudianteUpdate,
+  RegistroEstudianteCreate,
+  RegistroEstudianteOut,
 } from '@nucleo/dominio';
 import { ESTUDIANTES_MOCK } from '@nucleo/datos/estudiantes.mock';
 import { EstudiantesRepository } from '@nucleo/repositorios';
@@ -25,9 +27,12 @@ export class MockEstudiantesRepository implements EstudiantesRepository {
       this.data.filter((e) => {
         const okMatricula =
           !filtros.matricula || e.matricula.toLowerCase().includes(filtros.matricula.toLowerCase());
+        const okNombres =
+          !filtros.nombres ||
+          `${e.nombres} ${e.apellidos}`.toLowerCase().includes(filtros.nombres.toLowerCase());
         const okLector = !filtros.codigo_lector || e.codigo_lector === filtros.codigo_lector;
         const okActivo = filtros.activo === undefined || e.activo === filtros.activo;
-        return okMatricula && okLector && okActivo;
+        return okMatricula && okNombres && okLector && okActivo;
       }),
     );
   }
@@ -61,6 +66,32 @@ export class MockEstudiantesRepository implements EstudiantesRepository {
     };
     this.data.push(nuevo);
     return clone(nuevo);
+  }
+
+  async registrar(datos: RegistroEstudianteCreate): Promise<RegistroEstudianteOut> {
+    const creado = await this.crear(datos);
+    const estudiante: EstudianteOut = {
+      ...creado,
+      origen: datos.verificado_externo ? 'externo' : 'manual',
+      verificado_externo: datos.verificado_externo ?? false,
+    };
+    const idx = this.data.findIndex((e) => e.id === creado.id);
+    this.data[idx] = estudiante;
+    return {
+      estudiante: clone(estudiante),
+      beca: {
+        id: ++this.seq,
+        estudiante_id: creado.id,
+        periodo_id: datos.periodo_id,
+        cafeteria_id: datos.cafeteria_id,
+        estatus: 'activa',
+        fecha_activacion: new Date().toISOString(),
+        fecha_cancelacion: null,
+        motivo: null,
+      },
+      lista_espera_id: null,
+      mensaje: 'Alumno registrado y beca asignada.',
+    };
   }
 
   async actualizar(id: number, datos: EstudianteUpdate): Promise<EstudianteOut> {

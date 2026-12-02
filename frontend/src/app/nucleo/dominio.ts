@@ -97,12 +97,27 @@ export interface EstudianteExternoOut {
   nombres: string;
   licenciatura_codigo: string | null;
   tipo_persona: string;
+  rfid?: string | null;
   carrera_nombre?: string | null;
   periodo_codigo?: string | null;
 }
 
+export interface RegistroEstudianteCreate extends EstudianteCreate {
+  periodo_id: number;
+  cafeteria_id: number;
+  verificado_externo?: boolean;
+}
+
+export interface RegistroEstudianteOut {
+  estudiante: EstudianteOut;
+  beca: Beca | null;
+  lista_espera_id: number | null;
+  mensaje: string;
+}
+
 export interface FiltroEstudiantes {
   matricula?: string;
+  nombres?: string;
   codigo_lector?: string;
   activo?: boolean;
 }

@@ -20,5 +20,6 @@ export * from './http-facial.repository';
 export * from './http-faltas.repository';
 export * from './http-lista-espera.repository';
 export * from './http-periodos.repository';
+export * from './http-tipos-servicio.repository';
 export * from './http-permisos.repository';
 export * from './http-rostros.repository';

@@ -18,6 +18,7 @@ import {
   HttpPeriodosRepository,
   HttpPermisosRepository,
   HttpRostrosRepository,
+  HttpTiposServicioRepository,
   LISTA_ESPERA_REPOSITORY,
   PERIODOS_REPOSITORY,
   PERMISOS_REPOSITORY,
@@ -38,14 +39,7 @@ export function provideApiData(): Provider[] {
     { provide: BECAS_REPOSITORY, useClass: HttpBecasRepository },
     { provide: ASISTENCIA_REPOSITORY, useClass: HttpAsistenciaRepository },
     { provide: FACIAL_REPOSITORY, useClass: HttpFacialRepository },
-    {
-      provide: TIPOS_SERVICIO_REPOSITORY,
-      useValue: {
-        listar: async () => {
-          throw new Error('Pendiente de backend: tipos de servicio.');
-        },
-      },
-    },
+    { provide: TIPOS_SERVICIO_REPOSITORY, useClass: HttpTiposServicioRepository },
     { provide: ROSTROS_REPOSITORY, useClass: HttpRostrosRepository },
     {
       provide: ALERTAS_REPOSITORY,
