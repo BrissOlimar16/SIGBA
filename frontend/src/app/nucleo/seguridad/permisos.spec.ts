@@ -61,7 +61,10 @@ describe('permisos', () => {
     expect(navegacionVisible('cafeteria', true)).toEqual([]);
     const admin = navegacionVisible('admin', true).map((enlace) => enlace.etiqueta);
     expect(admin).toContain(MENSAJES.navegacion[1]);
-    expect(admin).not.toContain(MENSAJES.navegacion[10]);
+    expect(admin).toContain(MENSAJES.navegacion[2]);
+    expect(admin).not.toContain(MENSAJES.navegacion[11]);
+    expect(admin).not.toContain(MENSAJES.navegacion[12]);
+    expect(admin).not.toContain(MENSAJES.navegacion[13]);
     expect(navegacionVisible(null, true)).toEqual([]);
   });
 });

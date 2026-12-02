@@ -62,6 +62,7 @@ function setup(opciones: Opciones = {}) {
   const contingencia = vi.spyOn(TestBed.inject(ASISTENCIA_REPOSITORY), 'contingencia');
   const validar = vi.spyOn(TestBed.inject(FACIAL_REPOSITORY), 'validar');
   const fixture = TestBed.createComponent(TerminalPagina);
+  fixture.componentRef.setInput('tipoServicioId', 1);
   if (opciones.requiereFacial !== undefined)
     fixture.componentRef.setInput('requiereValidacionFacial', opciones.requiereFacial);
   if (opciones.permitirContingencia !== undefined)
@@ -192,7 +193,7 @@ describe('TerminalPagina', () => {
     expect(c.estadoFacial()).toBe('validado');
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('aprobado');
     expect(raiz.querySelector('[data-prueba="latencia-resultado"]')?.textContent).toContain('ms');
-    expect(raiz.textContent).toContain(MENSAJES.terminal.registroConfirmado);
+    expect(raiz.textContent).toContain(MENSAJES.terminal.desayunoRegistrado);
   });
 
   it('un rostro duplicado muestra aviso y no registra asistencia', async () => {

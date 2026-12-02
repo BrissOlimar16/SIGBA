@@ -41,9 +41,10 @@ describe('BarraLateralComponent', () => {
     const raiz = await setup('admin', true);
     const visibles = etiquetas(raiz);
     expect(visibles).toContain(MENSAJES.navegacion[1]);
-    expect(visibles).not.toContain(MENSAJES.navegacion[10]);
+    expect(visibles).toContain(MENSAJES.navegacion[2]);
     expect(visibles).not.toContain(MENSAJES.navegacion[11]);
     expect(visibles).not.toContain(MENSAJES.navegacion[12]);
+    expect(visibles).not.toContain(MENSAJES.navegacion[13]);
   });
 
   it('cafetería no ve opciones de /admin pero conserva la terminal', async () => {

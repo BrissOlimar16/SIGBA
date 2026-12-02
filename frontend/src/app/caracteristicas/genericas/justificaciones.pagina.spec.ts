@@ -1,9 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { JustificacionesPagina } from './justificaciones.pagina';
-import { provideMockData } from '@nucleo/datos';
 import { AuthService, TokenStorage, crearTokensMock, provideAuth } from '@nucleo/auth';
 import { Rol } from '@nucleo/dominio';
-import { PERMISOS_REPOSITORY } from '@nucleo/repositorios';
+import {
+  BECAS_REPOSITORY,
+  CAFETERIAS_REPOSITORY,
+  ESTUDIANTES_REPOSITORY,
+  FALTAS_REPOSITORY,
+  PERIODOS_REPOSITORY,
+  PERMISOS_REPOSITORY,
+} from '@nucleo/repositorios';
 
 const PERMISO = {
   id: 7,
@@ -25,13 +31,45 @@ async function setup(rol: Rol) {
   TestBed.configureTestingModule({
     imports: [JustificacionesPagina],
     providers: [
-      ...provideMockData(),
       ...provideAuth(),
-      { provide: PERMISOS_REPOSITORY, useValue: { listar: async () => [PERMISO], autorizar } },
+      {
+        provide: PERMISOS_REPOSITORY,
+        useValue: { listar: async () => [PERMISO], crear: vi.fn(), autorizar },
+      },
+      {
+        provide: FALTAS_REPOSITORY,
+        useValue: { listar: async () => [], anular: vi.fn() },
+      },
+      {
+        provide: BECAS_REPOSITORY,
+        useValue: { listar: async () => [], porEstudiante: async () => [], crear: vi.fn() },
+      },
+      { provide: ESTUDIANTES_REPOSITORY, useValue: { listar: async () => [] } },
+      { provide: CAFETERIAS_REPOSITORY, useValue: { listar: async () => [] } },
+      {
+        provide: PERIODOS_REPOSITORY,
+        useValue: {
+          listar: async () => [
+            {
+              id: 1,
+              nombre: 'Periodo prueba',
+              fecha_inicio: '2026-01-01',
+              fecha_fin: '2026-05-01',
+              max_faltas: 6,
+              umbral_alerta: 5,
+              activo: true,
+            },
+          ],
+          periodoActivo: async () => null,
+          cafeterias: async () => [],
+          actualizarCupo: vi.fn(),
+        },
+      },
     ],
   });
   TestBed.inject(TokenStorage).set(crearTokensMock(rol));
   const fixture = TestBed.createComponent(JustificacionesPagina);
+  await (fixture.componentInstance as unknown as { cargar: () => Promise<void> }).cargar();
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
