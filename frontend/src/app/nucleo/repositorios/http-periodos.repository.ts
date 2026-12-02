@@ -24,6 +24,19 @@ export class HttpPeriodosRepository implements PeriodosRepository {
     return this.req(this.http.get<PeriodoCafeteria[]>(`${this.base}/${periodoId}/cafeterias`));
   }
 
+  async actualizarCupo(
+    periodoId: number,
+    cafeteriaId: number,
+    cupo: number,
+  ): Promise<PeriodoCafeteria> {
+    return this.req(
+      this.http.patch<PeriodoCafeteria>(
+        `${this.base}/${periodoId}/cafeterias/${cafeteriaId}/cupo`,
+        { cupo },
+      ),
+    );
+  }
+
   private async req<T>(o$: Observable<T>): Promise<T> {
     try {
       return await firstValueFrom(o$);

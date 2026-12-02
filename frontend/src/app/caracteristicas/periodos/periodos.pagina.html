@@ -1,0 +1,114 @@
+<div class="space-y-5">
+  <div>
+    <h2 class="text-lg font-bold text-texto">{{ MENSAJES.periodos.titulo }}</h2>
+    <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.periodos.descripcion }}</p>
+  </div>
+
+  <div class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card">
+    <label class="flex max-w-sm flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.periodos.periodo }}
+      <select
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+        [value]="seleccionado() ?? ''"
+        (change)="cambiarPeriodo($event)"
+      >
+        @for (p of periodos(); track p.id) {
+          <option [value]="p.id">{{ p.nombre }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (cargando()) {
+    <app-estado-carga />
+  } @else if (error()) {
+    <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
+  } @else if (periodo(); as p) {
+    <app-panel [titulo]="p.nombre">
+      <div accion>
+        <app-distintivo-estado [tipo]="p.activo ? 'activa' : 'finalizada'">{{
+          p.activo ? MENSAJES.periodos.activo : MENSAJES.periodos.cerrado
+        }}</app-distintivo-estado>
+      </div>
+      <div class="grid grid-cols-1 gap-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <p class="text-texto-suave">{{ MENSAJES.periodos.fechas }}</p>
+          <p class="font-semibold text-texto">{{ p.fecha_inicio }} — {{ p.fecha_fin }}</p>
+        </div>
+        <div>
+          <p class="text-texto-suave">{{ MENSAJES.periodos.faltas }}</p>
+          <p class="font-semibold text-texto">{{ p.max_faltas }}</p>
+        </div>
+        <div>
+          <p class="text-texto-suave">{{ MENSAJES.periodos.umbral }}</p>
+          <p class="font-semibold text-texto">{{ p.umbral_alerta }}</p>
+        </div>
+      </div>
+    </app-panel>
+
+    @if (aviso()) {
+      <p class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
+        {{ aviso() }}
+      </p>
+    }
+
+    <p class="rounded-lg bg-info-tinte p-3 text-sm font-semibold text-info-texto" role="status">
+      {{ MENSAJES.pendienteBackend }} Falta el PATCH de periodos para editar fechas, máximo de
+      faltas y umbral del periodo.
+    </p>
+
+    <app-panel [titulo]="MENSAJES.periodos.titulo">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[660px] text-left">
+          <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
+            <tr>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.cafeteria }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.ocupados }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.periodos.cupo }}</th>
+              <th class="px-5 py-3 font-bold" scope="col"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-borde">
+            @for (cupo of cupos(); track cupo.cafeteria_id) {
+              <tr>
+                <td class="px-5 py-4 text-sm font-semibold text-texto">
+                  {{ nombreCafeteria()(cupo.cafeteria_id) }}
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">
+                  {{ ocupados().get(cupo.cafeteria_id) ?? 0 }} / {{ cupo.cupo }}
+                </td>
+                <td class="px-5 py-4">
+                  <input
+                    type="number"
+                    min="0"
+                    class="h-10 w-28 rounded-control border border-borde-control bg-superficie px-3 text-sm outline-none focus:border-primario"
+                    [value]="valorCupo(cupo)"
+                    (input)="actualizarBorrador(cupo.cafeteria_id, $event)"
+                    [attr.aria-label]="
+                      MENSAJES.periodos.cupo + ' ' + nombreCafeteria()(cupo.cafeteria_id)
+                    "
+                  />
+                </td>
+                <td class="px-5 py-4">
+                  <app-boton
+                    variante="secundario"
+                    [cargando]="guardando() === cupo.cafeteria_id"
+                    [deshabilitado]="guardando() !== null"
+                    (activar)="guardar(cupo)"
+                    >{{ MENSAJES.periodos.guardar }}</app-boton
+                  >
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="px-5 py-8 text-center text-sm text-texto-suave" colspan="4">
+                  {{ MENSAJES.periodos.sinConfigurar }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-panel>
+  }
+</div>

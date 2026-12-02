@@ -1,0 +1,161 @@
+<div class="space-y-5">
+  <div>
+    <h2 class="text-lg font-bold text-texto">{{ MENSAJES.listaEspera.titulo }}</h2>
+    <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.listaEspera.descripcion }}</p>
+  </div>
+
+  <div class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card">
+    <label class="flex max-w-sm flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.becas.periodo }}
+      <select
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+        [value]="seleccionado() ?? ''"
+        (change)="cambiarPeriodo($event)"
+      >
+        @for (periodo of periodos(); track periodo.id) {
+          <option [value]="periodo.id">{{ periodo.nombre }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (aviso()) {
+    <p class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
+      {{ aviso() }}
+    </p>
+  }
+  @if (error()) {
+    <p class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto" role="alert">{{ error() }}</p>
+  }
+
+  <app-panel [titulo]="MENSAJES.listaEspera.agregar">
+    <form
+      [formGroup]="form"
+      (ngSubmit)="crear()"
+      class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5"
+    >
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.listaEspera.nombres }}
+        <input
+          formControlName="nombres"
+          class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+          type="text"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.listaEspera.apellidos }}
+        <input
+          formControlName="apellidos"
+          class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+          type="text"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.listaEspera.matricula }}
+        <input
+          formControlName="matricula"
+          class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+          type="text"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.listaEspera.contacto }}
+        <input
+          formControlName="contacto"
+          class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+          type="text"
+        />
+      </label>
+      <div class="flex items-end gap-2">
+        <label class="flex w-20 flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.listaEspera.posicion }}
+          <input
+            formControlName="posicion"
+            class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+            type="number"
+            min="1"
+          />
+        </label>
+        <app-boton
+          tipo="submit"
+          [cargando]="creando()"
+          [deshabilitado]="creando() || !seleccionado()"
+          >{{ MENSAJES.listaEspera.agregar }}</app-boton
+        >
+      </div>
+    </form>
+  </app-panel>
+
+  @if (cargando()) {
+    <app-estado-carga />
+  } @else {
+    <app-panel [titulo]="MENSAJES.listaEspera.titulo">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-left">
+          <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
+            <tr>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.posicion }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.alumno }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.matricula }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.contacto }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.estatus }}</th>
+              <th class="px-5 py-3 font-bold" scope="col"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-borde">
+            @for (entrada of entradas(); track entrada.id) {
+              <tr>
+                <td class="px-5 py-4">
+                  <input
+                    type="number"
+                    min="1"
+                    class="h-9 w-20 rounded-md border border-borde-control bg-superficie px-2 text-sm outline-none focus:border-primario"
+                    [value]="borrador(entrada).posicion"
+                    (input)="cambiarPosicion(entrada, $event)"
+                  />
+                </td>
+                <td class="px-5 py-4 text-sm font-semibold text-texto">
+                  {{ entrada.nombres }} {{ entrada.apellidos }}
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">{{ entrada.matricula ?? '—' }}</td>
+                <td class="px-5 py-4 text-sm text-texto-suave">{{ entrada.contacto ?? '—' }}</td>
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-2">
+                    <app-distintivo-estado [tipo]="borrador(entrada).estatus">{{
+                      borrador(entrada).estatus
+                    }}</app-distintivo-estado>
+                    <select
+                      class="h-9 rounded-md border border-borde-control bg-superficie px-2 text-xs"
+                      [value]="borrador(entrada).estatus"
+                      (change)="cambiarEstatus(entrada, $event)"
+                      [attr.aria-label]="MENSAJES.listaEspera.estatus"
+                    >
+                      @for (estado of estatus; track estado) {
+                        <option [value]="estado">{{ estado }}</option>
+                      }
+                    </select>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <app-boton
+                    variante="secundario"
+                    [cargando]="actualizando() === entrada.id"
+                    [deshabilitado]="actualizando() !== null"
+                    (activar)="guardar(entrada)"
+                    >{{ MENSAJES.listaEspera.actualizar }}</app-boton
+                  >
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="px-5 py-10 text-center" colspan="6">
+                  <app-estado-vacio mensaje="No hay solicitudes en la lista de espera." />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-panel>
+  }
+</div>
