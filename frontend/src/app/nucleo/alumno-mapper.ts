@@ -24,6 +24,7 @@ export function aAlumnoVista(
   return {
     id: e.id,
     matricula: e.matricula,
+    codigoLector: e.codigo_lector,
     nombre: `${e.nombres} ${e.apellidos}`.trim(),
     iniciales: inicialesDe(e.nombres, e.apellidos),
     carrera: e.carrera_nombre ?? e.carrera_codigo ?? '—',

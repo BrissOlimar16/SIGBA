@@ -55,8 +55,74 @@
           >
             {{ MENSAJES.registro.sinCredencial }}
           </button>
+          <div class="mt-4 border-t border-borde pt-4">
+            <button
+              type="button"
+              class="text-sm font-semibold text-primario hover:underline"
+              (click)="alternarExternos()"
+            >
+              {{ MENSAJES.alumnos.buscarExterno }}
+            </button>
+          </div>
         </div>
       </app-panel>
+
+      @if (mostrarExternos()) {
+        <app-panel [titulo]="MENSAJES.alumnos.buscarExternoTitulo">
+          <div class="p-5">
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="search"
+                class="h-10 min-w-0 flex-1 rounded-control border border-borde-control bg-superficie px-3 text-sm outline-none focus:border-primario"
+                [value]="consultaExterna()"
+                (input)="actualizarConsultaExterna($event)"
+                (keydown.enter)="buscarExternos()"
+                [attr.aria-label]="MENSAJES.alumnos.buscarExterno"
+                [placeholder]="MENSAJES.registro.matriculaFicha"
+              />
+              <app-boton
+                [cargando]="buscandoExternos()"
+                [deshabilitado]="buscandoExternos()"
+                (activar)="buscarExternos()"
+                >{{ MENSAJES.alumnos.buscarBoton }}</app-boton
+              >
+            </div>
+            @if (errorExterno()) {
+              <p class="mt-3 text-sm font-semibold text-error-texto" role="alert">
+                {{ errorExterno() }}
+              </p>
+            }
+            @if (externos().length) {
+              <ul class="mt-4 divide-y divide-borde rounded-lg border border-borde">
+                @for (externo of externos(); track externo.matricula) {
+                  <li class="flex flex-wrap items-center justify-between gap-2 p-3">
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-texto">{{ externo.nombres }}</p>
+                      <p class="text-xs text-texto-suave">
+                        {{ externo.matricula }} ·
+                        {{ externo.carrera_nombre ?? externo.licenciatura_codigo ?? '—' }}
+                      </p>
+                    </div>
+                    <div class="flex gap-2">
+                      <app-boton variante="secundario" (activar)="usarExterno(externo)">{{
+                        MENSAJES.alumnos.usarDatos
+                      }}</app-boton>
+                      <app-boton
+                        [cargando]="importando() === externo.matricula"
+                        [deshabilitado]="importando() !== null"
+                        (activar)="importarExterno(externo)"
+                        >{{ MENSAJES.alumnos.importarAlumno }}</app-boton
+                      >
+                    </div>
+                  </li>
+                }
+              </ul>
+            } @else if (!buscandoExternos() && consultaExterna()) {
+              <p class="mt-3 text-sm text-texto-suave">{{ MENSAJES.alumnos.sinExternos }}</p>
+            }
+          </div>
+        </app-panel>
+      }
     }
 
     @if (pasoActivo() === 1) {
@@ -105,11 +171,8 @@
         </div>
         <div class="flex flex-wrap justify-end gap-2 border-t border-borde p-4">
           <app-boton variante="secundario" (activar)="retroceder()">Atrás</app-boton>
-          <app-boton variante="secundario" [tipo]="'button'" (activar)="guardar()">{{
-            MENSAJES.registro.guardar
-          }}</app-boton>
           <app-boton (activar)="avanzar()"
-            >{{ MENSAJES.registro.guardarRostro }}<app-icono nombre="derecha" [tamano]="16"
+            >{{ MENSAJES.alumnos.guardarCambios }}<app-icono nombre="derecha" [tamano]="16"
           /></app-boton>
         </div>
       </app-panel>
@@ -117,14 +180,29 @@
 
     @if (pasoActivo() === 2) {
       <app-panel [titulo]="MENSAJES.registro.resumen">
-        <div class="p-5">
-          <p class="text-sm text-texto-suave">Revisa los datos antes de registrar.</p>
+        <div class="space-y-2 p-5 text-sm">
+          <p>
+            <span class="text-texto-suave">{{ MENSAJES.alumnos.matricula }}: </span
+            ><b>{{ form.controls.matricula.value }}</b>
+          </p>
+          <p>
+            <span class="text-texto-suave">{{ MENSAJES.registro.nombres }}: </span
+            ><b>{{ form.controls.nombres.value }} {{ form.controls.apellidos.value }}</b>
+          </p>
+          <p>
+            <span class="text-texto-suave">{{ MENSAJES.alumnos.carrera }}: </span
+            ><b>{{ form.controls.carrera_nombre.value || '—' }}</b>
+          </p>
+          <p>
+            <span class="text-texto-suave">{{ MENSAJES.alumnos.credencial }}: </span
+            ><b>{{ form.controls.codigo_lector.value || MENSAJES.alumnos.sinCredencial }}</b>
+          </p>
         </div>
         <div class="flex flex-wrap justify-end gap-2 border-t border-borde p-4">
           <app-boton variante="secundario" (activar)="retroceder()">Atrás</app-boton>
-          <app-boton [tipo]="'submit'" [cargando]="enviando()" [deshabilitado]="enviando()"
-            >Registrar alumno</app-boton
-          >
+          <app-boton [tipo]="'submit'" [cargando]="enviando()" [deshabilitado]="enviando()">{{
+            MENSAJES.alumnos.registrar
+          }}</app-boton>
         </div>
       </app-panel>
     }
@@ -134,8 +212,16 @@
     <p class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto" role="alert">{{ error() }}</p>
   }
   @if (guardado()) {
-    <p class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
-      Alumno registrado.
-    </p>
+    <div class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
+      <p>{{ MENSAJES.alumnos.alumnoRegistrado }}</p>
+      <div class="mt-2 flex flex-wrap gap-3 font-semibold">
+        <a [routerLink]="['/admin/alumnos', alumnoId()]" class="underline">{{
+          MENSAJES.alumnos.ficha
+        }}</a>
+        <a routerLink="/admin/enrolamiento" class="underline">{{
+          MENSAJES.alumnos.enrolarRostro
+        }}</a>
+      </div>
+    </div>
   }
 </div>

@@ -5,8 +5,10 @@
       <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.alumnos.descripcion }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <app-boton variante="secundario"
-        ><app-icono nombre="subir" [tamano]="16" />{{ MENSAJES.alumnos.importar }}</app-boton
+      <a
+        routerLink="/admin/alumnos/nuevo"
+        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-borde-control bg-superficie px-4 text-sm font-semibold text-texto hover:bg-fondo"
+        ><app-icono nombre="subir" [tamano]="16" />{{ MENSAJES.alumnos.importar }}</a
       >
       <a
         routerLink="/admin/alumnos/nuevo"
@@ -18,53 +20,148 @@
 
   <form
     [formGroup]="filtros"
-    class="flex flex-col gap-3 rounded-tarjeta border border-borde bg-superficie p-4 shadow-card lg:flex-row lg:items-center"
+    (ngSubmit)="cargar()"
+    class="flex flex-col gap-3 rounded-tarjeta border border-borde bg-superficie p-4 shadow-card lg:flex-row lg:items-end"
   >
-    <label class="relative min-w-0 flex-1">
-      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave"
-        ><app-icono nombre="buscar" [tamano]="17"
-      /></span>
+    <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.alumnos.matricula }}
       <input
         type="search"
-        formControlName="consulta"
-        class="h-10 w-full rounded-control border border-borde-control bg-superficie pl-10 pr-3 text-sm outline-none focus:border-primario"
-        [attr.aria-label]="MENSAJES.alumnos.buscar"
+        formControlName="matricula"
+        class="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+        [attr.aria-label]="MENSAJES.alumnos.matricula"
         [placeholder]="MENSAJES.alumnos.buscar"
       />
     </label>
-    <select
-      formControlName="cafeteria"
-      class="h-10 rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto"
-      aria-label="Filtrar por cafetería"
-    >
-      <option value="">{{ MENSAJES.alumnos.todasCafeterias }}</option>
-      @for (opcion of cafeterias; track opcion) {
-        <option [value]="opcion">{{ opcion }}</option>
-      }
-    </select>
-    <select
-      formControlName="estado"
-      class="h-10 rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto"
-      aria-label="Filtrar por estado"
-    >
-      <option value="">{{ MENSAJES.alumnos.todosEstados }}</option>
-      @for (opcion of estados; track opcion) {
-        <option [value]="opcion">{{ opcion }}</option>
-      }
-    </select>
+    <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.alumnos.codigoLector }}
+      <input
+        type="search"
+        formControlName="codigo_lector"
+        inputmode="numeric"
+        maxlength="10"
+        class="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+        [attr.aria-label]="MENSAJES.alumnos.codigoLector"
+        [placeholder]="MENSAJES.alumnos.codigoLector"
+      />
+    </label>
+    <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.alumnos.estado }}
+      <select
+        formControlName="activo"
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal text-texto"
+        [attr.aria-label]="MENSAJES.alumnos.estado"
+      >
+        <option value="">{{ MENSAJES.alumnos.todos }}</option>
+        <option value="true">{{ MENSAJES.alumnos.activos }}</option>
+        <option value="false">{{ MENSAJES.alumnos.inactivos }}</option>
+      </select>
+    </label>
+    <div class="flex gap-2">
+      <app-boton tipo="submit">
+        <app-icono nombre="buscar" [tamano]="16" />{{ MENSAJES.alumnos.buscarBoton }}
+      </app-boton>
+      <app-boton tipo="button" variante="secundario" (activar)="limpiar()">{{
+        MENSAJES.alumnos.limpiar
+      }}</app-boton>
+    </div>
   </form>
+
+  @if (aviso()) {
+    <p
+      class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto"
+      role="status"
+      data-prueba="aviso"
+    >
+      {{ aviso() }}
+    </p>
+  }
+
+  @if (accion(); as a) {
+    <div
+      class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="tituloAccion()"
+      data-prueba="accion-alumno"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-texto">{{ tituloAccion() }}</h3>
+          <p class="text-sm text-texto-suave">{{ a.alumno.nombre }} · {{ a.alumno.matricula }}</p>
+        </div>
+        <app-boton variante="secundario" (activar)="cerrarAccion()">{{
+          MENSAJES.alumnos.cancelar
+        }}</app-boton>
+      </div>
+
+      @if (a.tipo === 'baja') {
+        <label class="mt-3 flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.alumnos.motivoBaja }}
+          <textarea
+            rows="2"
+            class="rounded-lg border border-borde-control bg-superficie p-2 font-normal outline-none focus:border-primario"
+            [value]="motivo()"
+            (input)="actualizarMotivo($event)"
+          ></textarea>
+        </label>
+      } @else if (a.tipo === 'credencial') {
+        <label class="mt-3 flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.alumnos.codigoLector }}
+          <input
+            type="text"
+            inputmode="numeric"
+            maxlength="10"
+            class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal tracking-widest outline-none focus:border-primario"
+            [value]="codigo()"
+            (input)="actualizarCodigo($event)"
+          />
+          <span class="text-xs font-normal text-texto-suave">{{
+            MENSAJES.alumnos.credencialAyuda
+          }}</span>
+        </label>
+      } @else {
+        <p class="mt-3 text-sm text-texto-suave">
+          {{ MENSAJES.alumnos.reactivarTitulo }}: {{ a.alumno.nombre }}.
+        </p>
+      }
+
+      @if (accionError()) {
+        <p class="mt-3 text-sm font-semibold text-error-texto" role="alert">{{ accionError() }}</p>
+      }
+
+      <div class="mt-3 flex flex-wrap gap-2">
+        <app-boton
+          [variante]="a.tipo === 'baja' ? 'peligro' : 'primario'"
+          [cargando]="accionEnviando()"
+          [deshabilitado]="accionEnviando()"
+          (activar)="confirmarAccion()"
+        >
+          {{ a.tipo === 'baja' ? MENSAJES.alumnos.confirmarBaja : MENSAJES.alumnos.guardarCambios }}
+        </app-boton>
+        <app-boton variante="secundario" (activar)="cerrarAccion()">{{
+          MENSAJES.alumnos.cancelar
+        }}</app-boton>
+      </div>
+    </div>
+  }
 
   @if (cargando()) {
     <app-estado-carga />
   } @else if (error()) {
     <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
   } @else {
-    <app-panel [titulo]="'Alumnos (' + visibles().length + ')'">
-      <div accion class="flex items-center gap-1 text-sm font-semibold text-texto-suave">
+    <app-panel [titulo]="tituloPanel()">
+      <button
+        accion
+        type="button"
+        class="flex items-center gap-1 text-sm font-semibold text-texto-suave"
+        (click)="exportar()"
+      >
         <app-icono nombre="descargar" [tamano]="16" />{{ MENSAJES.alumnos.exportar }}
-      </div>
+      </button>
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[860px] text-left">
+        <table class="w-full min-w-[980px] text-left">
           <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
             <tr>
               <th class="px-5 py-3 font-bold" scope="col">Matrícula</th>
@@ -74,10 +171,11 @@
               <th class="px-5 py-3 font-bold" scope="col">Estado</th>
               <th class="px-5 py-3 font-bold" scope="col">Faltas</th>
               <th class="px-5 py-3 font-bold" scope="col">Rostro</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.alumnos.acciones }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-borde">
-            @for (alumno of visibles(); track alumno.id) {
+            @for (alumno of alumnos(); track alumno.id) {
               <tr
                 class="cursor-pointer hover:bg-fondo"
                 [routerLink]="['/admin/alumnos', alumno.id]"
@@ -99,24 +197,62 @@
                 </td>
                 <td class="px-5 py-4">
                   <div class="flex items-center gap-2 text-sm font-semibold text-texto">
-                    <span>{{ alumno.faltas }}/6</span
+                    <span>{{ alumno.faltas }}/{{ maxFaltas() }}</span
                     ><span class="h-2 w-16 overflow-hidden rounded-full bg-fondo"
                       ><span
                         class="block h-full rounded-full bg-advertencia"
-                        [style.width.%]="(alumno.faltas / 6) * 100"
+                        [style.width.%]="(alumno.faltas / maxFaltas()) * 100"
                       ></span
                     ></span>
                   </div>
                 </td>
                 <td class="px-5 py-4 text-sm">
-                  <span [class]="alumno.rostro ? 'text-exito-texto' : 'text-error-texto'"
+                  <span
+                    [class]="alumno.rostro ? 'text-exito-texto' : 'text-error-texto'"
+                    [attr.title]="
+                      alumno.rostro ? MENSAJES.alumnos.conRostro : MENSAJES.alumnos.sinRostro
+                    "
                     ><app-icono [nombre]="alumno.rostro ? 'correcto' : 'incorrecto'" [tamano]="18"
                   /></span>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                    <a
+                      class="rounded-md border border-borde-control px-2 py-1 text-texto hover:bg-fondo"
+                      [routerLink]="['/admin/alumnos', alumno.id]"
+                      (click)="$event.stopPropagation()"
+                      >{{ MENSAJES.alumnos.ficha }}</a
+                    >
+                    <button
+                      type="button"
+                      class="rounded-md border border-borde-control px-2 py-1 text-texto hover:bg-fondo"
+                      (click)="abrirAccion('credencial', alumno, $event)"
+                    >
+                      {{ MENSAJES.alumnos.credencial }}
+                    </button>
+                    @if (alumno.activo) {
+                      <button
+                        type="button"
+                        class="rounded-md border border-error px-2 py-1 text-error-texto hover:bg-error-tinte"
+                        (click)="abrirAccion('baja', alumno, $event)"
+                      >
+                        {{ MENSAJES.alumnos.baja }}
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="rounded-md border border-exito px-2 py-1 text-exito-texto hover:bg-exito-tinte"
+                        (click)="abrirAccion('reactivar', alumno, $event)"
+                      >
+                        {{ MENSAJES.alumnos.reactivar }}
+                      </button>
+                    }
+                  </div>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td class="px-5 py-10 text-center text-sm text-texto-suave" colspan="7">
+                <td class="px-5 py-10 text-center text-sm text-texto-suave" colspan="8">
                   <app-estado-vacio mensaje="No hay alumnos que coincidan." />
                 </td>
               </tr>
