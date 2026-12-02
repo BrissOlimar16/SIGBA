@@ -10,9 +10,9 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
-import { provideApiData } from '@nucleo/datos';
-import { provideAuth } from '@nucleo/auth';
+import { provideDatos } from '@nucleo/datos';
 import { authInterceptor } from '@nucleo/interceptores/auth.interceptor';
+import { environment } from '../environments/environment';
 
 /** Configuración raíz con API real, autenticación HTTP e interceptor activo. */
 // Locale `es`. Sin esto `DatePipe` lanza MissingLocaleDataError y app vacía.
@@ -29,7 +29,6 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
     ),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
-    provideAuth({ http: true }),
-    provideApiData(),
+    ...provideDatos(environment),
   ],
 };

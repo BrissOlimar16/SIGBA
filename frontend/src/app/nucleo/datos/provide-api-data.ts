@@ -17,6 +17,7 @@ import {
   HttpListaEsperaRepository,
   HttpPeriodosRepository,
   HttpPermisosRepository,
+  HttpRostrosRepository,
   LISTA_ESPERA_REPOSITORY,
   PERIODOS_REPOSITORY,
   PERMISOS_REPOSITORY,
@@ -24,7 +25,6 @@ import {
   TIPOS_SERVICIO_REPOSITORY,
   USUARIOS_REPOSITORY,
 } from '@nucleo/repositorios';
-import { MockTiposServicioRepository } from './mocks/mock-otros.repository';
 
 /** Repositorios HTTP para los endpoints disponibles; vacío para los que no existen. */
 export function provideApiData(): Provider[] {
@@ -38,8 +38,15 @@ export function provideApiData(): Provider[] {
     { provide: BECAS_REPOSITORY, useClass: HttpBecasRepository },
     { provide: ASISTENCIA_REPOSITORY, useClass: HttpAsistenciaRepository },
     { provide: FACIAL_REPOSITORY, useClass: HttpFacialRepository },
-    { provide: TIPOS_SERVICIO_REPOSITORY, useClass: MockTiposServicioRepository },
-    { provide: ROSTROS_REPOSITORY, useValue: { porEstudiante: async () => [] } },
+    {
+      provide: TIPOS_SERVICIO_REPOSITORY,
+      useValue: {
+        listar: async () => {
+          throw new Error('Pendiente de backend: tipos de servicio.');
+        },
+      },
+    },
+    { provide: ROSTROS_REPOSITORY, useClass: HttpRostrosRepository },
     {
       provide: ALERTAS_REPOSITORY,
       useValue: {

@@ -11,6 +11,7 @@ export const RUTAS_PUBLICAS = ['/login', '/terminal'] as const;
 const RUTAS_ADMIN: readonly string[] = [
   '/admin/inicio',
   '/admin/alumnos',
+  '/admin/becas',
   '/admin/enrolamiento',
   '/admin/lista-espera',
   '/admin/bajas-alertas',

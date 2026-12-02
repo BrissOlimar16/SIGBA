@@ -66,6 +66,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'becas',
+        title: 'Becas · SIGBA',
+        data: { roles: rolesDeRuta('/admin/becas') },
+        loadComponent: () =>
+          import('./caracteristicas/becas/becas.pagina').then((modulo) => modulo.BecasPagina),
+      },
+      {
         path: 'enrolamiento',
         title: 'Enrolamiento · SIGBA',
         data: { roles: rolesDeRuta('/admin/enrolamiento') },
@@ -77,10 +84,10 @@ export const routes: Routes = [
       {
         path: 'lista-espera',
         title: 'Lista de espera · SIGBA',
-        data: { pagina: 'Lista de espera', roles: rolesDeRuta('/admin/lista-espera') },
+        data: { roles: rolesDeRuta('/admin/lista-espera') },
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
+          import('./caracteristicas/lista-espera/lista-espera.pagina').then(
+            (modulo) => modulo.ListaEsperaPagina,
           ),
       },
       {
@@ -122,10 +129,10 @@ export const routes: Routes = [
       {
         path: 'periodos',
         title: 'Periodos · SIGBA',
-        data: { pagina: 'Periodos', roles: rolesDeRuta('/admin/periodos') },
+        data: { roles: rolesDeRuta('/admin/periodos') },
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
+          import('./caracteristicas/periodos/periodos.pagina').then(
+            (modulo) => modulo.PeriodosPagina,
           ),
       },
       {

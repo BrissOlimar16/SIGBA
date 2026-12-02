@@ -1,23 +1,43 @@
 import {
   Asistencia,
-  FaltaOut,
-  PermisoOut,
+  Beca,
+  BecaCreate,
   Cafeteria,
-  TipoServicioOut,
+  EstatusBeca,
+  EstatusLista,
+  FaltaOut,
+  FiltroBecas,
+  ListaEspera,
+  ListaEsperaCreate,
+  ListaEsperaUpdate,
   Periodo,
   PeriodoCafeteria,
+  PermisoOut,
   RegistroAsistencia,
   RegistroAsistenciaContingencia,
+  TipoServicioOut,
 } from '@nucleo/dominio';
 import {
   AsistenciaRepository,
-  FaltasRepository,
-  PermisosRepository,
+  BecasRepository,
   CafeteriasRepository,
-  TiposServicioRepository,
+  FaltasRepository,
+  ListaEsperaRepository,
   PeriodosRepository,
+  PermisosRepository,
+  TiposServicioRepository,
 } from '@nucleo/repositorios';
-import { tick } from './utils';
+import { clone, tick } from './utils';
+
+const PERIODO: Periodo = {
+  id: 1,
+  nombre: 'Periodo prueba',
+  fecha_inicio: '2026-01-01',
+  fecha_fin: '2026-05-01',
+  max_faltas: 6,
+  umbral_alerta: 5,
+  activo: true,
+};
 
 export class MockFaltasRepository implements FaltasRepository {
   async listar(): Promise<FaltaOut[]> {
@@ -62,17 +82,121 @@ export class MockTiposServicioRepository implements TiposServicioRepository {
   }
 }
 export class MockPeriodosRepository implements PeriodosRepository {
+  private readonly cupos: PeriodoCafeteria[] = [
+    { periodo_id: 1, cafeteria_id: 1, cupo: 100 },
+    { periodo_id: 1, cafeteria_id: 2, cupo: 200 },
+  ];
+
   async listar(): Promise<Periodo[]> {
     await tick();
-    return [];
+    return [clone(PERIODO)];
   }
   async periodoActivo(): Promise<Periodo | null> {
     await tick();
-    return null;
+    return clone(PERIODO);
   }
-  async cafeterias(): Promise<PeriodoCafeteria[]> {
+  async cafeterias(periodoId: number): Promise<PeriodoCafeteria[]> {
     await tick();
-    return [];
+    return clone(this.cupos.filter((c) => c.periodo_id === periodoId));
+  }
+  async actualizarCupo(
+    periodoId: number,
+    cafeteriaId: number,
+    cupo: number,
+  ): Promise<PeriodoCafeteria> {
+    await tick();
+    const fila = this.cupos.find(
+      (c) => c.periodo_id === periodoId && c.cafeteria_id === cafeteriaId,
+    );
+    if (!fila) throw new Error('Periodo/cafetería no configurado');
+    fila.cupo = cupo;
+    return clone(fila);
+  }
+}
+
+export class MockBecasRepository implements BecasRepository {
+  private data: Beca[] = [
+    {
+      id: 1,
+      estudiante_id: 1,
+      periodo_id: 1,
+      cafeteria_id: 1,
+      estatus: 'activa',
+      fecha_activacion: '2026-01-02T10:00:00Z',
+      fecha_cancelacion: null,
+      motivo: null,
+    },
+  ];
+  private seq = 10;
+
+  async listar(filtros: FiltroBecas | EstatusBeca = {}): Promise<Beca[]> {
+    await tick();
+    const opciones = typeof filtros === 'string' ? { estatus: filtros } : filtros;
+    return clone(
+      this.data.filter(
+        (b) =>
+          (opciones.periodo_id === undefined || b.periodo_id === opciones.periodo_id) &&
+          (opciones.cafeteria_id === undefined || b.cafeteria_id === opciones.cafeteria_id) &&
+          (!opciones.estatus || b.estatus === opciones.estatus),
+      ),
+    );
+  }
+  async porEstudiante(estudianteId: number): Promise<Beca[]> {
+    await tick();
+    return clone(this.data.filter((b) => b.estudiante_id === estudianteId));
+  }
+  async crear(datos: BecaCreate): Promise<Beca> {
+    await tick();
+    const nueva: Beca = {
+      id: ++this.seq,
+      estudiante_id: datos.estudiante_id,
+      periodo_id: datos.periodo_id,
+      cafeteria_id: datos.cafeteria_id,
+      estatus: datos.estatus ?? 'activa',
+      fecha_activacion: new Date().toISOString(),
+      fecha_cancelacion: null,
+      motivo: null,
+    };
+    this.data.push(nueva);
+    return clone(nueva);
+  }
+}
+
+export class MockListaEsperaRepository implements ListaEsperaRepository {
+  private data: ListaEspera[] = [];
+  private seq = 20;
+
+  async listar(periodoId?: number, estatus?: EstatusLista): Promise<ListaEspera[]> {
+    await tick();
+    return clone(
+      this.data.filter(
+        (e) =>
+          (periodoId === undefined || e.periodo_id === periodoId) &&
+          (!estatus || e.estatus === estatus),
+      ),
+    );
+  }
+  async crear(datos: ListaEsperaCreate): Promise<ListaEspera> {
+    await tick();
+    const entrada: ListaEspera = {
+      id: ++this.seq,
+      periodo_id: datos.periodo_id,
+      nombres: datos.nombres,
+      apellidos: datos.apellidos ?? '',
+      matricula: datos.matricula ?? null,
+      contacto: datos.contacto ?? null,
+      posicion: datos.posicion ?? this.data.length + 1,
+      estatus: 'esperando',
+    };
+    this.data.push(entrada);
+    return clone(entrada);
+  }
+  async actualizar(id: number, datos: ListaEsperaUpdate): Promise<ListaEspera> {
+    await tick();
+    const entrada = this.data.find((e) => e.id === id);
+    if (!entrada) throw new Error('Entrada no encontrada');
+    Object.assign(entrada, datos);
+    return clone(entrada);
   }
 }
 
