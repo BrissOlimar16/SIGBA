@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { WritableSignal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TerminalPagina } from './terminal.pagina';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { CamaraService } from '@nucleo/camara/camara.service';
 import { SonidosService } from '@nucleo/audio/sonidos.service';
 import { provideMockData } from '@nucleo/datos';
-import { ApiError, CredencialResuelta } from '@nucleo/dominio';
+import { AuthService, TokenStorage, crearTokensMock } from '@nucleo/auth';
+import { ApiError, CredencialResuelta, Rol } from '@nucleo/dominio';
 import {
   ASISTENCIA_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
@@ -21,17 +22,22 @@ type Componente = {
   procesando: () => boolean;
   credencial: () => CredencialResuelta | null;
   errorResolucion: () => string | null;
+  esCafeteria: () => boolean;
+  nombreCafeteria: () => string;
   procesar: (evento: Event) => Promise<void>;
   alTeclear: (evento: KeyboardEvent) => void;
   confirmar: () => Promise<void>;
   registrarContingencia: () => Promise<void>;
   cancelar: () => void;
   forzar: (estado: string) => void;
+  cerrarSesion: () => Promise<void>;
 };
 
 interface Opciones {
   requiereFacial?: boolean;
   permitirContingencia?: boolean;
+  authEnabled?: boolean;
+  rol?: Rol | null;
 }
 
 const CODIGO = '1234567890';
@@ -52,6 +58,11 @@ function setup(opciones: Opciones = {}) {
     imports: [TerminalPagina],
     providers: [provideRouter([]), ...provideMockData()],
   });
+  const auth = TestBed.inject(AuthService);
+  auth.enabled.set(opciones.authEnabled ?? false);
+  if (opciones.rol !== undefined) {
+    TestBed.inject(TokenStorage).set(opciones.rol ? crearTokensMock(opciones.rol) : null);
+  }
   const resolver = vi
     .spyOn(TestBed.inject(ESTUDIANTES_REPOSITORY), 'resolverCredencial')
     .mockImplementation(async (codigo: string) => {
@@ -72,6 +83,7 @@ function setup(opciones: Opciones = {}) {
     fixture,
     raiz: fixture.nativeElement as HTMLElement,
     c: fixture.componentInstance as unknown as Componente,
+    auth,
     camara: TestBed.inject(CamaraService),
     resolver,
     registrar,
@@ -95,11 +107,83 @@ function activarCamaraConFotograma(camara: CamaraService, fotograma: string): vo
 }
 
 describe('TerminalPagina', () => {
+  beforeEach(() => sessionStorage.clear());
+
   it('muestra la pantalla de espera y el campo del lector', () => {
     const { raiz } = setup();
     expect(raiz.textContent).toContain(MENSAJES.terminal.paseCredencial);
     expect(raiz.querySelector('input[aria-label="Código de credencial"]')).toBeTruthy();
     expect(raiz.querySelector('input')?.getAttribute('maxlength')).toBe('10');
+  });
+
+  it('admin conserva los selectores de turno y cafetería', () => {
+    const { raiz } = setup({ authEnabled: true, rol: 'admin' });
+    expect(raiz.querySelector('[data-prueba="selector-turno"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-prueba="selector-cafeteria"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-prueba="resumen-operador"]')).toBeFalsy();
+  });
+
+  it('cafetería oculta los selectores y usa la cafetería de la credencial', async () => {
+    const { fixture, raiz, c } = setup({
+      authEnabled: true,
+      rol: 'cafeteria',
+      requiereFacial: false,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(c.esCafeteria()).toBe(true);
+    expect(raiz.querySelector('[data-prueba="selector-turno"]')).toBeFalsy();
+    expect(raiz.querySelector('[data-prueba="selector-cafeteria"]')).toBeFalsy();
+    expect(raiz.querySelector('[data-prueba="resumen-operador"]')?.textContent).toContain(
+      MENSAJES.terminal.cafeteriaPendiente,
+    );
+
+    await leerCodigo(c);
+    fixture.detectChanges();
+    expect(c.nombreCafeteria()).toBe('Cafetería 1');
+  });
+
+  it('cafetería no envía cafeteria_id al registrar', async () => {
+    const { c, registrar } = setup({
+      authEnabled: true,
+      rol: 'cafeteria',
+      requiereFacial: false,
+    });
+    await leerCodigo(c);
+    await c.confirmar();
+
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(registrar.mock.calls[0][0].cafeteria_id).toBeUndefined();
+  });
+
+  it('admin envía la cafetería seleccionada al registrar', async () => {
+    const { c, registrar } = setup({ authEnabled: true, rol: 'admin', requiereFacial: false });
+    await leerCodigo(c);
+    await c.confirmar();
+
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(registrar.mock.calls[0][0].cafeteria_id).toBe(1);
+  });
+
+  it('no muestra cerrar sesión cuando la autenticación está desactivada', () => {
+    const { raiz } = setup();
+    expect(raiz.querySelector('button[aria-label="Cerrar sesión"]')).toBeFalsy();
+  });
+
+  it('muestra cerrar sesión cuando la autenticación está activa', () => {
+    const { raiz } = setup({ authEnabled: true, rol: 'cafeteria' });
+    expect(raiz.querySelector('button[aria-label="Cerrar sesión"]')).toBeTruthy();
+  });
+
+  it('cierra sesión y navega al login aunque falle el endpoint', async () => {
+    const { c, auth } = setup({ authEnabled: true, rol: 'cafeteria' });
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    vi.spyOn(auth, 'logout').mockRejectedValueOnce(new Error('sin red'));
+
+    await c.cerrarSesion();
+
+    expect(navegar).toHaveBeenCalledWith(['/login']);
   });
 
   it('Enter con 10 dígitos resuelve la credencial y muestra confirmación', async () => {

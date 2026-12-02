@@ -11,9 +11,10 @@ import {
 } from './permisos';
 
 describe('permisos', () => {
-  it('cafetería no tiene rutas de /admin y empieza en la terminal', () => {
-    expect(rutasPermitidas('cafeteria')).toEqual([]);
+  it('cafetería solo opera la terminal y empieza en ella', () => {
+    expect(rutasPermitidas('cafeteria')).toEqual(['/terminal']);
     expect(rutaInicialParaRol('cafeteria')).toBe('/terminal');
+    expect(puedeAcceder('cafeteria', '/terminal')).toBe(true);
     expect(puedeAcceder('cafeteria', '/admin/inicio')).toBe(false);
     expect(puedeAcceder('cafeteria', '/admin/alumnos/123')).toBe(false);
   });

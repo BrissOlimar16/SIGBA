@@ -20,11 +20,12 @@ describe('app.routes', () => {
     expect(admin?.canActivateChild).toBeTruthy();
   });
 
-  it('/login y /terminal siguen siendo públicas', () => {
-    for (const path of ['login', 'terminal']) {
-      const ruta = routes.find((item) => item.path === path);
-      expect(ruta).toBeTruthy();
-      expect(ruta?.canActivate).toBeUndefined();
-    }
+  it('/login es pública y /terminal exige sesión', () => {
+    const login = routes.find((item) => item.path === 'login');
+    const terminal = routes.find((item) => item.path === 'terminal');
+    expect(login).toBeTruthy();
+    expect(login?.canActivate).toBeUndefined();
+    expect(terminal).toBeTruthy();
+    expect(terminal?.canActivate).toBeTruthy();
   });
 });
