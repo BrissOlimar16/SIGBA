@@ -5,10 +5,7 @@ import { environment } from '../../../environments/environment';
 import { LoginRequest, MensajeOut, RefreshRequest, TokenPar } from '@nucleo/dominio';
 import { AuthRepository } from './auth.repository';
 
-/**
- * Fase posterior. `POST /api/auth/login`, `/refresh`, `/logout`. NO registrada;
- * `provideAuth()` no la provista. `AuthService.enabled=true` + authInterceptor.
- */
+/** `POST /api/auth/login`, `/refresh`, `/logout`. Registrada por `provideAuth({ http: true })`. */
 @Injectable()
 export class HttpAuthRepository implements AuthRepository {
   private readonly http = inject(HttpClient);

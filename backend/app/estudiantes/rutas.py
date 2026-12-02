@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app import modelos
 from app import repositorio_universidad as universidad
+from app.asistencia.servicio import beca_vigente
 from app.database import get_db
 from app.dependencias import require_roles
 from app.esquemas import (
@@ -16,7 +17,9 @@ from app.esquemas import (
     EstudianteExternoOut,
     EstudianteOut,
     EstudianteUpdate,
+    ResolverCredencialOut,
 )
+from app.facial import repositorio as repositorio_facial
 from app.modelos import OrigenRegistro, Rol, TipoCredencial
 
 router = APIRouter(prefix="/api/estudiantes", tags=["estudiantes"])
@@ -30,6 +33,19 @@ def _audit(db: Session, usuario_id: int, accion: str, estudiante_id: int, detall
             entidad="estudiantes",
             entidad_id=estudiante_id,
             detalle=detalle,
+        )
+    )
+
+
+def _borrar_rostros(db: Session, usuario_id: int, estudiante_id: int, motivo: str) -> None:
+    eliminados = repositorio_facial.borrar(db, estudiante_id)
+    db.add(
+        modelos.Auditoria(
+            usuario_id=usuario_id,
+            accion="borrado_rostros",
+            entidad="rostros",
+            entidad_id=estudiante_id,
+            detalle={"motivo": motivo, "registros": eliminados},
         )
     )
 
@@ -73,6 +89,64 @@ def _activar_credencial(
         )
     )
     estudiante.codigo_lector = datos.codigo_lector
+
+
+@router.get("/resolver-credencial", response_model=ResolverCredencialOut)
+def resolver_credencial(
+    codigo: str,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
+) -> ResolverCredencialOut:
+    if len(codigo) != 10 or not codigo.isdigit():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Credencial no encontrada")
+
+    credencial = (
+        db.query(modelos.Credencial)
+        .filter(
+            modelos.Credencial.codigo_lector == codigo,
+            modelos.Credencial.activa.is_(True),
+        )
+        .first()
+    )
+    if credencial is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Credencial no encontrada")
+
+    estudiante = db.get(modelos.Estudiante, credencial.estudiante_id)
+    if estudiante is None or not estudiante.activo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no activo")
+
+    beca = beca_vigente(db, estudiante.id, usuario.cafeteria_id)
+    if beca is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "mensaje": "Sin beca vigente para el periodo/cafetería",
+                "estudiante_id": estudiante.id,
+                "cafeteria_id": usuario.cafeteria_id,
+                "codigo_lector": codigo,
+            },
+        )
+    cafeteria = db.get(modelos.Cafeteria, beca.cafeteria_id)
+    if cafeteria is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cafetería de la beca no encontrada",
+        )
+
+    nombre_completo = " ".join(
+        parte for parte in (estudiante.nombres, estudiante.apellidos) if parte
+    )
+    return ResolverCredencialOut(
+        estudiante_id=estudiante.id,
+        matricula=estudiante.matricula,
+        nombre_completo=nombre_completo,
+        codigo_lector=codigo,
+        activo=estudiante.activo,
+        beca_id=beca.id,
+        cafeteria_id=cafeteria.id,
+        cafeteria_nombre=cafeteria.nombre,
+        mensaje="Credencial válida",
+    )
 
 
 @router.get("", response_model=list[EstudianteOut])
@@ -215,6 +289,8 @@ def actualizar_estudiante(
     cambios = datos.model_dump(exclude_unset=True)
     for campo, valor in cambios.items():
         setattr(estudiante, campo, valor)
+    if cambios.get("activo") is False:
+        _borrar_rostros(db, usuario.id, estudiante_id, "baja por edición")
     _audit(db, usuario.id, "edicion", estudiante.id, {"campos": sorted(cambios)})
     db.commit()
     return estudiante
@@ -232,6 +308,7 @@ def dar_baja_estudiante(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
 
     estudiante.activo = False
+    _borrar_rostros(db, usuario.id, estudiante_id, datos.motivo)
     _audit(db, usuario.id, "baja", estudiante.id, {"motivo": datos.motivo})
     db.commit()
     return estudiante
@@ -305,6 +382,8 @@ def registrar_consentimiento(
     consentimiento.aceptado = datos.aceptado
     consentimiento.fecha_aceptacion = datetime.now(UTC) if datos.aceptado else None
     db.flush()
+    if not datos.aceptado:
+        _borrar_rostros(db, usuario.id, estudiante_id, "revocación de consentimiento")
     _audit(
         db,
         usuario.id,

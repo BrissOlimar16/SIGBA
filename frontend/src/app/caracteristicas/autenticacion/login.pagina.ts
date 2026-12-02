@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { BotonComponent } from '@compartido/interfaz/boton';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { PanelComponent } from '@compartido/interfaz/panel';
@@ -9,11 +9,7 @@ import { AuthService } from '@nucleo/auth';
 import { ApiError } from '@nucleo/dominio';
 import { rutaInicialParaRol } from '@nucleo/seguridad';
 
-/**
- * `/login`. Pública. `ReactiveForms`. `AuthService`+`AUTH_REPOSITORY`.
- * `MockAuthRepository`. `enabled=false`, `authGuard` no bloquea. `username`,`password`.
- * `POST /api/auth/login` NO se llama. destino según rol: `/admin/inicio` o `/terminal`.
- */
+/** `/login`. Pública. `AuthService` llama a `POST /api/auth/login`; respeta `returnUrl`. */
 @Component({
   selector: 'app-login-pagina',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +27,7 @@ export class LoginPagina {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(80)]],
@@ -53,7 +50,12 @@ export class LoginPagina {
         this.sesionNoDisponible.set(MENSAJES.autenticacion.sesionNoDisponible);
         return;
       }
-      await this.router.navigate([rutaInicialParaRol(this.auth.rol())]);
+      const destino = this.ruta.snapshot.queryParamMap.get('returnUrl');
+      if (destino?.startsWith('/') && !destino.startsWith('//')) {
+        await this.router.navigateByUrl(destino);
+      } else {
+        await this.router.navigate([rutaInicialParaRol(this.auth.rol())]);
+      }
     } catch (e) {
       this.clasificarError(e);
     } finally {

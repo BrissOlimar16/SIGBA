@@ -3,26 +3,21 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  ApiError,
   BajaRequest,
+  ConsentimientoCreate,
+  ConsentimientoOut,
   CredencialCreate,
+  CredencialResuelta,
   EstudianteCreate,
   EstudianteExternoOut,
   EstudianteOut,
   EstudianteUpdate,
   FiltroEstudiantes,
 } from '@nucleo/dominio';
+import { aApiError } from '@nucleo/datos/api-error';
 import { EstudiantesRepository } from './estudiantes.repository';
 
-/**
- * Fase posterior. Implementa `EstudiantesRepository` contra backend
- * `feature/base-datos`. NO está registrada en `provideMockData()`. Para
- * activar: `{provide: ESTUDIANTES_REPOSITORY, useClass: HttpEstudiantesRepository}`
- * + `AUTH_REPOSITORY` Http + `AuthService.enabled=true` + `authInterceptor`.
- *
- * `POST /api/permisos` usa `falta_id` query (no aplica aquí).
- * `codigo_lector` `^\d{10}$`. `PATCH` `exclude_unset`. `409/404/401/403/422`.
- */
+/** `EstudiantesRepository` contra `/api/estudiantes*`. */
 @Injectable()
 export class HttpEstudiantesRepository implements EstudiantesRepository {
   private readonly http = inject(HttpClient);
@@ -57,6 +52,21 @@ export class HttpEstudiantesRepository implements EstudiantesRepository {
   async registrarCredencial(id: number, datos: CredencialCreate): Promise<EstudianteOut> {
     return this.req(this.http.post<EstudianteOut>(`${this.base}/${id}/credenciales`, datos));
   }
+  async resolverCredencial(codigo: string): Promise<CredencialResuelta> {
+    const p = new HttpParams().set('codigo', codigo);
+    return this.req(
+      this.http.get<CredencialResuelta>(`${this.base}/resolver-credencial`, { params: p }),
+    );
+  }
+  async registrarConsentimiento(
+    id: number,
+    datos: ConsentimientoCreate,
+  ): Promise<ConsentimientoOut> {
+    return this.req(this.http.post<ConsentimientoOut>(`${this.base}/${id}/consentimiento`, datos));
+  }
+  async obtenerConsentimiento(id: number): Promise<ConsentimientoOut> {
+    return this.req(this.http.get<ConsentimientoOut>(`${this.base}/${id}/consentimiento`));
+  }
   async buscarExternos(
     filtros: {
       matricula?: string;
@@ -83,8 +93,7 @@ export class HttpEstudiantesRepository implements EstudiantesRepository {
     try {
       return await firstValueFrom(o$);
     } catch (e: unknown) {
-      const err = e as { status?: number; error?: { detail?: string }; message?: string };
-      throw new ApiError(err.status ?? 0, err.error?.detail ?? err.message ?? 'Error', e);
+      throw aApiError(e);
     }
   }
 }

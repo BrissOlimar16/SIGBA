@@ -107,6 +107,32 @@ export interface FiltroEstudiantes {
   activo?: boolean;
 }
 
+export interface CredencialResuelta {
+  estudiante_id: number;
+  matricula: string;
+  nombre_completo: string;
+  codigo_lector: string;
+  activo: boolean;
+  beca_id: number | null;
+  cafeteria_id: number | null;
+  cafeteria_nombre: string | null;
+  mensaje: string;
+}
+
+export interface ConsentimientoCreate {
+  aceptado?: boolean;
+  version_politica?: string;
+}
+
+export interface ConsentimientoOut {
+  id: number;
+  estudiante_id: number;
+  aceptado: boolean;
+  fecha_aceptacion: string | null;
+  version_politica: string;
+  creado_en: string;
+}
+
 // ---------- Cafeterías / periodos ----------
 export interface Cafeteria {
   id: number;
@@ -169,6 +195,13 @@ export interface Beca {
   motivo: string | null;
 }
 
+export interface BecaCreate {
+  estudiante_id: number;
+  periodo_id: number;
+  cafeteria_id: number;
+  estatus?: EstatusBeca;
+}
+
 // ---------- Faltas ----------
 export interface FaltaOut {
   id: number;
@@ -220,6 +253,15 @@ export interface ListaEspera {
   estatus: EstatusLista;
 }
 
+export interface ListaEsperaCreate {
+  periodo_id: number;
+  nombres: string;
+  apellidos?: string;
+  matricula?: string | null;
+  contacto?: string | null;
+  posicion?: number;
+}
+
 // ---------- Alertas ----------
 export type TipoAlerta = 'riesgo' | 'baja';
 export type EstatusAlerta = 'pendiente' | 'atendida';
@@ -245,7 +287,7 @@ export interface Auditoria {
   creado_en: string;
 }
 
-// ---------- Facial / asistencia (tablas existen; API pendiente) ----------
+// ---------- Facial / asistencia ----------
 export type ResultadoVerificacion = 'exitoso' | 'fallido' | 'no_encontrado' | 'duplicado';
 export type MetodoIdentificacion = 'credencial' | 'matricula_manual' | 'rostro';
 export type OrigenAsistencia = 'normal' | 'contingencia';
@@ -268,6 +310,20 @@ export interface Asistencia {
   metodo_identificacion: MetodoIdentificacion;
   origen: OrigenAsistencia;
   motivo: string | null;
+}
+
+export interface RegistroAsistencia {
+  estudiante_id: number;
+  tipo_servicio_id: number;
+  metodo: MetodoIdentificacion;
+  imagen?: Blob | null;
+  codigo_lector?: string;
+  matricula_manual?: string;
+  motivo?: string;
+}
+
+export interface RegistroAsistenciaContingencia extends RegistroAsistencia {
+  motivo: string;
 }
 
 // ---------- Errores API ----------

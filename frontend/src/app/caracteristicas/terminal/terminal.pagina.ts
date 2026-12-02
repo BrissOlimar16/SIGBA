@@ -18,9 +18,19 @@ import { BotonComponent } from '@compartido/interfaz/boton';
 import { CamaraService } from '@nucleo/camara/camara.service';
 import { TEXTO_CAMARA } from '@nucleo/camara/texto-camara';
 import { SonidosService } from '@nucleo/audio/sonidos.service';
-import { normalizarCodigo } from '@nucleo/teclado/codigo';
-import { ResultadoVerificacion } from '@nucleo/dominio';
-import { FACIAL_REPOSITORY } from '@nucleo/repositorios';
+import { esEnter, normalizarCodigo } from '@nucleo/teclado/codigo';
+import {
+  ApiError,
+  CredencialResuelta,
+  MetodoIdentificacion,
+  ResultadoVerificacion,
+} from '@nucleo/dominio';
+import {
+  ASISTENCIA_REPOSITORY,
+  ESTUDIANTES_REPOSITORY,
+  FACIAL_REPOSITORY,
+} from '@nucleo/repositorios';
+import { dataUrlABlob } from '@nucleo/multipart';
 
 type ClaveEstado = EstadoTerminal['clave'];
 type EstadoFacial =
@@ -32,6 +42,25 @@ type EstadoFacial =
   | 'sinFotograma'
   | 'fallido'
   | 'error';
+
+interface ResultadoValidacion {
+  continuar: boolean;
+  fotograma: string | null;
+  metodo: MetodoIdentificacion;
+  ofrecerContingencia: boolean;
+}
+
+function estadoPorError(error: unknown): ClaveEstado {
+  const status = error instanceof ApiError ? error.status : (error as { status?: number }).status;
+  if (status === 0) return 'sin-conexion';
+  if (status === 409) return 'aviso';
+  return 'rechazo';
+}
+
+function detallePorError(error: unknown): string {
+  if (error instanceof ApiError) return error.detail;
+  return error instanceof Error ? error.message : MENSAJES.facial.error;
+}
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,11 +76,17 @@ export class TerminalPagina {
   protected readonly estadoFacial = signal<EstadoFacial>('omitido');
   protected readonly latenciaMs = signal<number | null>(null);
   protected readonly modoDemo = signal(false);
+  protected readonly credencial = signal<CredencialResuelta | null>(null);
+  protected readonly errorResolucion = signal<string | null>(null);
+  protected readonly detalleResolucion = signal<string | null>(null);
+  protected readonly contingencia = signal(false);
+  protected readonly motivo = signal('');
+  protected readonly registrando = signal(false);
 
-  /** Configurables desde la ruta o desde specs; defaults = maqueta offline. */
   protected readonly requiereValidacionFacial = input(true);
-  protected readonly permitirFallbackLocal = input(true);
+  protected readonly permitirContingencia = input(true);
   protected readonly umbralLatenciaMs = input(2000);
+  protected readonly tipoServicioId = input(1);
 
   protected readonly camara = inject(CamaraService);
   protected readonly sonidos = inject(SonidosService);
@@ -136,6 +171,7 @@ export class TerminalPagina {
   };
 
   protected readonly resultado = computed(() => this.estados[this.estado()]);
+  protected readonly detalle = computed(() => this.detalleResolucion() ?? this.resultado().detalle);
   protected readonly etiquetaEstado = computed(
     () => `${MENSAJES.terminal.estado}: ${this.etiquetas[this.estado()]}`,
   );
@@ -152,6 +188,8 @@ export class TerminalPagina {
   );
   protected readonly esEspera = computed(() => this.estado() === 'espera');
 
+  private readonly estudiantes = inject(ESTUDIANTES_REPOSITORY);
+  private readonly asistencia = inject(ASISTENCIA_REPOSITORY);
   private readonly facial = inject(FACIAL_REPOSITORY);
   private readonly entradaCodigo = viewChild<ElementRef<HTMLInputElement>>('entradaCodigo');
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
@@ -175,30 +213,34 @@ export class TerminalPagina {
 
   protected async procesar(evento: Event): Promise<void> {
     evento.preventDefault();
-    if (this.procesando()) return;
+    if (this.procesando() || this.credencial()) return;
     const valor = normalizarCodigo(this.codigo());
-    if (!valor) return;
+    if (valor.length !== 10) {
+      this.errorResolucion.set(MENSAJES.terminal.codigoInvalido);
+      return;
+    }
 
     this.procesando.set(true);
-    this.modoDemo.set(false);
+    this.errorResolucion.set(null);
     this.latenciaMs.set(null);
+    this.estadoFacial.set('omitido');
     try {
-      const clave = this.clavePorCodigo(valor);
-      const resultado = await this.validarFacial(valor, clave);
-      if (!this.destruido) this.estado.set(resultado);
-    } catch {
+      const resuelta = await this.estudiantes.resolverCredencial(valor);
+      if (!this.destruido) this.credencial.set(resuelta);
+    } catch (e) {
       if (!this.destruido) {
-        // Volvemos a espera con el código intacto para permitir reintentar.
         this.estadoFacial.set('error');
-        this.estado.set('espera');
-        this.procesando.set(false);
+        this.finalizar(estadoPorError(e), detallePorError(e));
       }
     } finally {
-      if (!this.destruido && this.estado() !== 'espera') {
-        this.codigo.set('');
-        this.sonidos.reproducir(this.estado());
-      }
+      if (!this.destruido) this.procesando.set(false);
     }
+  }
+
+  protected alTeclear(evento: KeyboardEvent): void {
+    if (!esEnter(evento) || normalizarCodigo(this.codigo()).length === 10) return;
+    evento.preventDefault();
+    this.errorResolucion.set(MENSAJES.terminal.codigoInvalido);
   }
 
   protected actualizarCodigo(evento: Event): void {
@@ -206,14 +248,100 @@ export class TerminalPagina {
     const valor = normalizarCodigo(entrada.value);
     entrada.value = valor;
     this.codigo.set(valor);
+    this.errorResolucion.set(null);
+  }
+
+  protected actualizarMotivo(evento: Event): void {
+    this.motivo.set((evento.target as HTMLTextAreaElement).value);
+  }
+
+  protected cancelar(): void {
+    this.credencial.set(null);
+    this.contingencia.set(false);
+    this.motivo.set('');
+    this.errorResolucion.set(null);
+    this.estadoFacial.set('omitido');
+    this.codigo.set('');
+  }
+
+  protected async confirmar(): Promise<void> {
+    const resuelta = this.credencial();
+    if (!resuelta || this.registrando()) return;
+    this.registrando.set(true);
+    this.errorResolucion.set(null);
+    try {
+      const verificacion = await this.verificar(resuelta);
+      if (this.destruido || !verificacion.continuar) {
+        if (verificacion.ofrecerContingencia) {
+          if (this.permitirContingencia()) this.contingencia.set(true);
+          else this.finalizar('rechazo', MENSAJES.facial.sinCamara);
+        }
+        return;
+      }
+
+      await this.asistencia.registrar({
+        estudiante_id: resuelta.estudiante_id,
+        tipo_servicio_id: this.tipoServicioId(),
+        metodo: verificacion.metodo,
+        imagen: verificacion.fotograma ? dataUrlABlob(verificacion.fotograma) : null,
+        codigo_lector: resuelta.codigo_lector,
+      });
+      if (!this.destruido)
+        this.finalizar(
+          'aprobado',
+          `${resuelta.nombre_completo} · ${MENSAJES.terminal.registroConfirmado}`,
+        );
+    } catch (e) {
+      if (!this.destruido) {
+        this.estadoFacial.set('error');
+        if (e instanceof ApiError && e.status === 409) {
+          this.finalizar('aviso', detallePorError(e));
+        } else {
+          this.errorResolucion.set(detallePorError(e));
+        }
+      }
+    } finally {
+      if (!this.destruido) this.registrando.set(false);
+    }
+  }
+
+  protected async registrarContingencia(): Promise<void> {
+    const resuelta = this.credencial();
+    if (!resuelta || this.registrando()) return;
+    const motivo = this.motivo().trim();
+    if (!motivo) {
+      this.errorResolucion.set(MENSAJES.terminal.motivoRequerido);
+      return;
+    }
+
+    this.registrando.set(true);
+    this.errorResolucion.set(null);
+    try {
+      await this.asistencia.contingencia({
+        estudiante_id: resuelta.estudiante_id,
+        tipo_servicio_id: this.tipoServicioId(),
+        metodo: 'credencial',
+        codigo_lector: resuelta.codigo_lector,
+        motivo,
+      });
+      if (!this.destruido)
+        this.finalizar(
+          'aprobado',
+          `${resuelta.nombre_completo} · ${MENSAJES.terminal.contingenciaRegistrada}`,
+        );
+    } catch (e) {
+      if (!this.destruido) this.errorResolucion.set(detallePorError(e));
+    } finally {
+      if (!this.destruido) this.registrando.set(false);
+    }
   }
 
   protected forzar(estado: ClaveEstado): void {
     if (estado !== 'espera' && this.procesando()) return;
+    this.cancelar();
+    this.detalleResolucion.set(null);
     this.estado.set(estado);
-    this.codigo.set('');
     this.procesando.set(estado !== 'espera');
-    this.estadoFacial.set('omitido');
     this.latenciaMs.set(null);
     this.modoDemo.set(estado !== 'espera');
     if (estado !== 'espera') this.sonidos.reproducir(estado);
@@ -233,66 +361,74 @@ export class TerminalPagina {
     await this.camara.reanudar(this.video()?.nativeElement);
   }
 
-  private async validarFacial(codigo: string, claveBase: ClaveEstado): Promise<ClaveEstado> {
+  private async verificar(resuelta: CredencialResuelta): Promise<ResultadoValidacion> {
+    const sinCamara: ResultadoValidacion = {
+      continuar: false,
+      fotograma: null,
+      metodo: 'credencial',
+      ofrecerContingencia: true,
+    };
     if (!this.requiereValidacionFacial()) {
       this.estadoFacial.set('omitido');
-      return claveBase;
+      return { continuar: true, fotograma: null, metodo: 'credencial', ofrecerContingencia: false };
     }
 
     const elemento = this.video()?.nativeElement;
     if (!elemento || this.camara.estado() !== 'activa') {
       this.estadoFacial.set('sinCamara');
-      return this.aplicarFallback(claveBase);
+      return sinCamara;
     }
 
     this.estadoFacial.set('capturando');
     const fotograma = this.camara.capturarFotograma(elemento);
     if (!fotograma) {
       this.estadoFacial.set('sinFotograma');
-      return this.aplicarFallback(claveBase);
+      return sinCamara;
     }
 
     this.estadoFacial.set('validando');
     const inicio = performance.now();
     let resultado: ResultadoVerificacion;
     try {
-      resultado = await this.facial.validar({ codigo_lector: codigo, fotograma });
+      resultado = await this.facial.validar({
+        codigo_lector: resuelta.codigo_lector,
+        estudiante_id: resuelta.estudiante_id,
+        fotograma,
+      });
     } finally {
       this.latenciaMs.set(Math.round(performance.now() - inicio));
     }
-    if (this.destruido) return claveBase;
+    if (this.destruido) return { ...sinCamara, ofrecerContingencia: false };
 
     if (resultado === 'exitoso') {
       this.estadoFacial.set('validado');
-      return claveBase;
+      return { continuar: true, fotograma, metodo: 'rostro', ofrecerContingencia: false };
     }
     if (resultado === 'duplicado') {
       this.estadoFacial.set('validado');
-      return 'aviso';
+      this.finalizar('aviso', MENSAJES.terminal.avisoMensaje);
+      return { ...sinCamara, ofrecerContingencia: false };
     }
     this.estadoFacial.set('fallido');
-    return 'rechazo';
+    this.finalizar('rechazo', MENSAJES.facial.fallido);
+    return { ...sinCamara, ofrecerContingencia: false };
   }
 
-  private aplicarFallback(claveBase: ClaveEstado): ClaveEstado {
-    if (!this.permitirFallbackLocal()) return 'rechazo';
-    this.modoDemo.set(true);
-    return claveBase;
-  }
-
-  private clavePorCodigo(valor: string): ClaveEstado {
-    if (valor.endsWith('4')) return 'aprobado';
-    if (valor.endsWith('5')) return 'aviso';
-    if (valor.endsWith('9')) return 'sin-conexion';
-    return 'rechazo';
+  private finalizar(clave: ClaveEstado, detalle: string): void {
+    this.detalleResolucion.set(detalle);
+    this.estado.set(clave);
+    this.credencial.set(null);
+    this.contingencia.set(false);
+    this.motivo.set('');
+    this.errorResolucion.set(null);
+    this.codigo.set('');
+    this.sonidos.reproducir(clave);
   }
 
   private enfocarSiCorresponde(entrada: HTMLInputElement): void {
     if (document.activeElement === entrada) return;
     const activo = document.activeElement;
-    // Si el usuario está en un control que sigue en pantalla (cámara, sonido,
-    // menú), no le robamos el foco. Solo lo recuperamos si quedó en el body o
-    // en un botón de resultado que ya fue eliminado al volver a espera.
+    // No robar el foco a un control que sigue en pantalla (cámara, sonido, menú).
     if (activo instanceof HTMLElement && activo !== document.body && activo.isConnected) return;
     entrada.focus();
   }

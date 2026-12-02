@@ -9,3 +9,5 @@ export interface AuthRepository {
 }
 
 export const AUTH_REPOSITORY = new InjectionToken<AuthRepository>('AUTH_REPOSITORY');
+
+export const AUTH_ENABLED = new InjectionToken<boolean>('AUTH_ENABLED');

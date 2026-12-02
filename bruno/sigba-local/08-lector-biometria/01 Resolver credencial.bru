@@ -1,0 +1,33 @@
+meta {
+  name: Resolver credencial
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/estudiantes/resolver-credencial?codigo={{codeA}}
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const body = res.getBody();
+    if (body.estudiante_id) bru.setVar("estudianteAId", body.estudiante_id);
+  }
+}
+
+tests {
+  test("Resolver credencial devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("La credencial resuelve estudiante y beca", function() {
+    const body = res.getBody();
+    expect(body.activo).to.equal(true);
+    expect(body.beca_id).to.be.a("number");
+    expect(body.cafeteria_id).to.be.a("number");
+  });
+}

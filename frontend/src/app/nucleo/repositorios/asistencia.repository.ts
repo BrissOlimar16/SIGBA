@@ -1,10 +1,12 @@
 import { InjectionToken } from '@angular/core';
-import { Asistencia } from '@nucleo/dominio';
+import { Asistencia, RegistroAsistencia, RegistroAsistenciaContingencia } from '@nucleo/dominio';
 
-/** `asistencias`; API pendiente. No usar en Fase 1-3. */
 export interface AsistenciaRepository {
   listar(filtros?: { cafeteria_id?: number; fecha?: string }): Promise<Asistencia[]>;
+  registrar(datos: RegistroAsistencia): Promise<Asistencia>;
+  contingencia(datos: RegistroAsistenciaContingencia): Promise<Asistencia>;
 }
+
 export const ASISTENCIA_REPOSITORY = new InjectionToken<AsistenciaRepository>(
   'ASISTENCIA_REPOSITORY',
 );

@@ -1,4 +1,12 @@
-import { ApiError, EstudianteCreate, EstudianteOut, EstudianteUpdate } from '@nucleo/dominio';
+import {
+  ApiError,
+  ConsentimientoCreate,
+  ConsentimientoOut,
+  CredencialResuelta,
+  EstudianteCreate,
+  EstudianteOut,
+  EstudianteUpdate,
+} from '@nucleo/dominio';
 import { ESTUDIANTES_MOCK } from '@nucleo/datos/estudiantes.mock';
 import { EstudiantesRepository } from '@nucleo/repositorios';
 import { clone, tick } from './utils';
@@ -6,6 +14,7 @@ import { clone, tick } from './utils';
 /** Implementación mock de `EstudiantesRepository`. Misma forma `EstudianteOut`. */
 export class MockEstudiantesRepository implements EstudiantesRepository {
   private data: EstudianteOut[] = clone(ESTUDIANTES_MOCK);
+  private consentimientos = new Map<number, ConsentimientoOut>();
   private seq = 1000;
 
   async listar(
@@ -79,6 +88,57 @@ export class MockEstudiantesRepository implements EstudiantesRepository {
     }
     this.data[idx] = { ...this.data[idx], codigo_lector: datos.codigo_lector };
     return clone(this.data[idx]);
+  }
+
+  async resolverCredencial(codigo: string): Promise<CredencialResuelta> {
+    await tick();
+    const encontrado = this.data.find((e) => e.codigo_lector === codigo && e.activo);
+    if (!encontrado) throw new ApiError(404, 'Credencial no encontrada o inactiva');
+    return {
+      estudiante_id: encontrado.id,
+      matricula: encontrado.matricula,
+      nombre_completo: `${encontrado.nombres} ${encontrado.apellidos}`.trim(),
+      codigo_lector: encontrado.codigo_lector ?? codigo,
+      activo: encontrado.activo,
+      beca_id: null,
+      cafeteria_id: null,
+      cafeteria_nombre: null,
+      mensaje: 'Credencial activa',
+    };
+  }
+
+  async registrarConsentimiento(
+    id: number,
+    datos: ConsentimientoCreate,
+  ): Promise<ConsentimientoOut> {
+    await tick();
+    if (!this.data.some((e) => e.id === id)) throw new ApiError(404, 'Estudiante no encontrado');
+    const actual = this.obtenerOCrearConsentimiento(id);
+    actual.aceptado = datos.aceptado ?? true;
+    actual.version_politica = datos.version_politica ?? 'v1';
+    actual.fecha_aceptacion = actual.aceptado ? new Date().toISOString() : null;
+    return clone(actual);
+  }
+
+  async obtenerConsentimiento(id: number): Promise<ConsentimientoOut> {
+    await tick();
+    return clone(this.obtenerOCrearConsentimiento(id));
+  }
+
+  private obtenerOCrearConsentimiento(id: number): ConsentimientoOut {
+    let actual = this.consentimientos.get(id);
+    if (!actual) {
+      actual = {
+        id: ++this.seq,
+        estudiante_id: id,
+        aceptado: false,
+        fecha_aceptacion: null,
+        version_politica: 'v1',
+        creado_en: new Date().toISOString(),
+      };
+      this.consentimientos.set(id, actual);
+    }
+    return actual;
   }
 
   async buscarExternos(): Promise<[]> {

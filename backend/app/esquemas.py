@@ -6,8 +6,11 @@ from app.modelos import (
     EstatusBeca,
     EstatusLista,
     EstatusPermiso,
+    MetodoIdentificacion,
     NombreServicio,
+    OrigenAsistencia,
     OrigenRegistro,
+    ResultadoVerificacion,
     Rol,
     TipoCredencial,
 )
@@ -232,3 +235,59 @@ class TipoServicioOut(BaseModel):
 
 class BajaRequest(BaseModel):
     motivo: str = Field(min_length=1, max_length=300)
+
+
+class ResolverCredencialOut(BaseModel):
+    estudiante_id: int
+    matricula: str
+    nombre_completo: str
+    codigo_lector: str
+    activo: bool
+    beca_id: int
+    cafeteria_id: int
+    cafeteria_nombre: str
+    mensaje: str
+
+
+class EnrollFacialOut(BaseModel):
+    estudiante_id: int
+    registros: int
+    version_modelo: str
+    calidad: float
+    mensaje: str
+
+
+class VerificacionFacialOut(BaseModel):
+    estudiante_id: int
+    resultado: ResultadoVerificacion
+    similitud: float | None
+    liveness_score: float | None
+    motivo: str | None
+
+
+class RostroOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    estudiante_id: int
+    version_modelo: str
+    calidad: float
+    creado_por: int | None
+    creado_en: datetime
+
+
+class AsistenciaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    beca_id: int
+    cafeteria_id: int
+    tipo_servicio_id: int
+    fecha: date
+    fecha_hora: datetime
+    similitud: float | None
+    liveness_score: float | None
+    metodo_identificacion: MetodoIdentificacion
+    origen: OrigenAsistencia
+    motivo: str | None
+    registrado_por: int | None
