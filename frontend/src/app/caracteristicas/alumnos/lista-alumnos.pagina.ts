@@ -243,6 +243,13 @@ export class ListaAlumnosPagina {
     return estado === 'Activa' ? 'activa' : estado === 'Suspendida' ? 'suspendida' : 'neutro';
   }
 
+  /** Tooltip de la acción de credencial: muestra el código si ya existe. */
+  protected tituloCredencial(alumno: AlumnoVista): string {
+    return alumno.codigoLector
+      ? `${MENSAJES.alumnos.credencial}: ${alumno.codigoLector}`
+      : MENSAJES.alumnos.credencialTitulo;
+  }
+
   private async seguro<T>(fn: () => Promise<T>, respaldo: T): Promise<T> {
     try {
       return await fn();

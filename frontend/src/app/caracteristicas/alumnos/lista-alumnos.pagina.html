@@ -216,35 +216,44 @@
                   /></span>
                 </td>
                 <td class="px-5 py-4">
-                  <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                  <div class="flex items-center justify-end gap-1.5" data-prueba="acciones-alumno">
                     <a
-                      class="rounded-md border border-borde-control px-2 py-1 text-texto hover:bg-fondo"
+                      class="inline-flex size-8 items-center justify-center rounded-md border border-borde-control text-texto hover:bg-fondo"
                       [routerLink]="['/admin/alumnos', alumno.id]"
+                      [attr.aria-label]="MENSAJES.alumnos.ficha"
+                      [attr.title]="MENSAJES.alumnos.ficha"
                       (click)="$event.stopPropagation()"
-                      >{{ MENSAJES.alumnos.ficha }}</a
                     >
+                      <app-icono nombre="ojo" [tamano]="16" />
+                    </a>
                     <button
                       type="button"
-                      class="rounded-md border border-borde-control px-2 py-1 text-texto hover:bg-fondo"
+                      class="inline-flex size-8 items-center justify-center rounded-md border border-borde-control text-texto hover:bg-fondo"
+                      [attr.aria-label]="MENSAJES.alumnos.credencial"
+                      [attr.title]="tituloCredencial(alumno)"
                       (click)="abrirAccion('credencial', alumno, $event)"
                     >
-                      {{ MENSAJES.alumnos.credencial }}
+                      <app-icono nombre="credencial" [tamano]="16" />
                     </button>
                     @if (alumno.activo) {
                       <button
                         type="button"
-                        class="rounded-md border border-error px-2 py-1 text-error-texto hover:bg-error-tinte"
+                        class="inline-flex size-8 items-center justify-center rounded-md border border-error text-error-texto hover:bg-error-tinte"
+                        [attr.aria-label]="MENSAJES.alumnos.baja"
+                        [attr.title]="MENSAJES.alumnos.baja"
                         (click)="abrirAccion('baja', alumno, $event)"
                       >
-                        {{ MENSAJES.alumnos.baja }}
+                        <app-icono nombre="cerrar" [tamano]="16" />
                       </button>
                     } @else {
                       <button
                         type="button"
-                        class="rounded-md border border-exito px-2 py-1 text-exito-texto hover:bg-exito-tinte"
+                        class="inline-flex size-8 items-center justify-center rounded-md border border-exito text-exito-texto hover:bg-exito-tinte"
+                        [attr.aria-label]="MENSAJES.alumnos.reactivar"
+                        [attr.title]="MENSAJES.alumnos.reactivar"
                         (click)="abrirAccion('reactivar', alumno, $event)"
                       >
-                        {{ MENSAJES.alumnos.reactivar }}
+                        <app-icono nombre="repetir" [tamano]="16" />
                       </button>
                     }
                   </div>
