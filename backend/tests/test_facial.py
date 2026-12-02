@@ -71,7 +71,14 @@ def test_enroll_guarda_embedding_y_audita(client, db, superadmin, contexto, monk
     assert float(rostros[0].calidad) == pytest.approx(0.91)
     assert rostros[0].creado_por == superadmin.id
 
-    auditoria = db.query(modelos.Auditoria).filter(modelos.Auditoria.accion == "enroll_facial").one()
+    auditoria = (
+        db.query(modelos.Auditoria)
+        .filter(
+            modelos.Auditoria.accion == "enroll_facial",
+            modelos.Auditoria.entidad_id == contexto.estudiante.id,
+        )
+        .one()
+    )
     assert "embedding" not in str(auditoria.detalle)
     assert auditoria.detalle["imagenes"] == 3
 
@@ -97,7 +104,12 @@ def test_enroll_rechaza_liveness_y_calidad(
     )
     assert respuesta.status_code == 422
     assert esperado in respuesta.json()["detail"]
-    assert db.query(modelos.Rostro).count() == 0
+    assert (
+        db.query(modelos.Rostro)
+        .filter(modelos.Rostro.estudiante_id == contexto.estudiante.id)
+        .count()
+        == 0
+    )
 
 
 def test_enroll_rechaza_duplicado(client, db, superadmin, contexto, monkeypatch):
@@ -116,7 +128,12 @@ def test_enroll_rechaza_duplicado(client, db, superadmin, contexto, monkeypatch)
         files=_imagenes(),
     )
     assert respuesta.status_code == 409
-    assert db.query(modelos.Rostro).count() == 0
+    assert (
+        db.query(modelos.Rostro)
+        .filter(modelos.Rostro.estudiante_id == contexto.estudiante.id)
+        .count()
+        == 0
+    )
 
 
 def test_enroll_y_verify_exigen_consentimiento(client, db, superadmin, monkeypatch):
@@ -142,8 +159,18 @@ def test_enroll_y_verify_exigen_consentimiento(client, db, superadmin, monkeypat
         files={"imagen": ("f.jpg", b"contenido", "image/jpeg")},
     )
     assert verificar.status_code == 403
-    assert db.query(modelos.Rostro).count() == 0
-    assert db.query(modelos.IntentoVerificacion).count() == 0
+    assert (
+        db.query(modelos.Rostro)
+        .filter(modelos.Rostro.estudiante_id == estudiante.id)
+        .count()
+        == 0
+    )
+    assert (
+        db.query(modelos.IntentoVerificacion)
+        .filter(modelos.IntentoVerificacion.estudiante_id == estudiante.id)
+        .count()
+        == 0
+    )
 
 
 def test_verify_registra_intento_y_audita(client, db, superadmin, contexto, monkeypatch):
@@ -176,12 +203,23 @@ def test_verify_registra_intento_y_audita(client, db, superadmin, contexto, monk
     assert "embedding" not in data
     assert "imagen" not in data
 
-    intento = db.query(modelos.IntentoVerificacion).one()
+    intento = (
+        db.query(modelos.IntentoVerificacion)
+        .filter(modelos.IntentoVerificacion.estudiante_id == contexto.estudiante.id)
+        .one()
+    )
     assert intento.estudiante_id == contexto.estudiante.id
     assert intento.resultado == ResultadoVerificacion.exitoso
     assert float(intento.similitud) == pytest.approx(0.91)
 
-    auditoria = db.query(modelos.Auditoria).filter(modelos.Auditoria.accion == "verificacion_facial").one()
+    auditoria = (
+        db.query(modelos.Auditoria)
+        .filter(
+            modelos.Auditoria.accion == "verificacion_facial",
+            modelos.Auditoria.entidad_id == contexto.estudiante.id,
+        )
+        .one()
+    )
     assert "embedding" not in str(auditoria.detalle)
     assert "imagen" not in str(auditoria.detalle)
 
@@ -211,8 +249,20 @@ def test_get_y_delete_rostros(client, db, superadmin, contexto):
         headers=headers,
     )
     assert borrado.status_code == 200, borrado.text
-    assert db.query(modelos.Rostro).count() == 0
-    auditoria = db.query(modelos.Auditoria).filter(modelos.Auditoria.accion == "borrado_rostros").one()
+    assert (
+        db.query(modelos.Rostro)
+        .filter(modelos.Rostro.estudiante_id == contexto.estudiante.id)
+        .count()
+        == 0
+    )
+    auditoria = (
+        db.query(modelos.Auditoria)
+        .filter(
+            modelos.Auditoria.accion == "borrado_rostros",
+            modelos.Auditoria.entidad_id == contexto.estudiante.id,
+        )
+        .one()
+    )
     assert auditoria.detalle["registros"] == 1
 
 
@@ -235,7 +285,12 @@ def test_revocar_consentimiento_y_baja_borran_rostros(client, db, superadmin, co
         json={"aceptado": False, "version_politica": "v1"},
     )
     assert revocacion.status_code == 200, revocacion.text
-    assert db.query(modelos.Rostro).count() == 0
+    assert (
+        db.query(modelos.Rostro)
+        .filter(modelos.Rostro.estudiante_id == contexto.estudiante.id)
+        .count()
+        == 0
+    )
 
     db.add(
         modelos.Rostro(
@@ -252,4 +307,9 @@ def test_revocar_consentimiento_y_baja_borran_rostros(client, db, superadmin, co
         json={"motivo": "Baja definitiva"},
     )
     assert baja.status_code == 200, baja.text
-    assert db.query(modelos.Rostro).count() == 0
+    assert (
+        db.query(modelos.Rostro)
+        .filter(modelos.Rostro.estudiante_id == contexto.estudiante.id)
+        .count()
+        == 0
+    )

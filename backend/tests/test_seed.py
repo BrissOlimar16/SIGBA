@@ -1,18 +1,25 @@
 from datetime import date, timedelta
+from uuid import uuid4
 
 from app import modelos
 from app import seed as seed_modulo
 
 
 def test_seed_crea_periodo_y_cupos_de_prueba(db, monkeypatch):
+    nombre_periodo = f"Periodo seed {uuid4().hex[:8]}"
     monkeypatch.setattr(seed_modulo, "validar_credenciales", lambda: None)
+    monkeypatch.setattr(seed_modulo, "PERIODO_PRUEBA", nombre_periodo)
     monkeypatch.setattr(seed_modulo.settings, "superadmin_username", "seed-test")
     monkeypatch.setattr(seed_modulo.settings, "superadmin_password", "clave-test")
     monkeypatch.setattr(seed_modulo.settings, "superadmin_nombre", "Seed Test")
 
     seed_modulo.seed(db)
 
-    periodo = db.query(modelos.Periodo).filter(modelos.Periodo.nombre == "Periodo prueba").one()
+    periodo = (
+        db.query(modelos.Periodo)
+        .filter(modelos.Periodo.nombre == nombre_periodo)
+        .one()
+    )
     assert periodo.activo is True
     assert periodo.fecha_inicio == date.today()
     assert periodo.fecha_fin == date.today() + timedelta(days=120)
@@ -35,13 +42,19 @@ def test_seed_crea_periodo_y_cupos_de_prueba(db, monkeypatch):
 
 
 def test_seed_no_reemplaza_cupos_existentes(db, monkeypatch):
+    nombre_periodo = f"Periodo seed {uuid4().hex[:8]}"
     monkeypatch.setattr(seed_modulo, "validar_credenciales", lambda: None)
+    monkeypatch.setattr(seed_modulo, "PERIODO_PRUEBA", nombre_periodo)
     monkeypatch.setattr(seed_modulo.settings, "superadmin_username", "seed-test-2")
     monkeypatch.setattr(seed_modulo.settings, "superadmin_password", "clave-test")
     monkeypatch.setattr(seed_modulo.settings, "superadmin_nombre", "Seed Test 2")
 
     seed_modulo.seed(db)
-    periodo = db.query(modelos.Periodo).filter(modelos.Periodo.nombre == "Periodo prueba").one()
+    periodo = (
+        db.query(modelos.Periodo)
+        .filter(modelos.Periodo.nombre == nombre_periodo)
+        .one()
+    )
     relacion = (
         db.query(modelos.PeriodoCafeteria)
         .join(modelos.Cafeteria)
@@ -56,6 +69,11 @@ def test_seed_no_reemplaza_cupos_existentes(db, monkeypatch):
 
     seed_modulo.seed(db)
 
-    assert db.query(modelos.Periodo).filter(modelos.Periodo.nombre == "Periodo prueba").count() == 1
+    assert (
+        db.query(modelos.Periodo)
+        .filter(modelos.Periodo.nombre == nombre_periodo)
+        .count()
+        == 1
+    )
     db.refresh(relacion)
     assert relacion.cupo == 1
