@@ -10,7 +10,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '@nucleo/auth';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { EstadoTerminal, NombreIcono } from '@nucleo/modelos';
@@ -107,19 +108,26 @@ export class TerminalPagina {
   protected readonly cafeteriaActual = computed<Cafeteria | null>(
     () => this.cafeterias().find((c) => c.id === this.cafeteriaId()) ?? null,
   );
-  protected readonly nombreCafeteria = computed(
-    () =>
+  protected readonly nombreCafeteria = computed(() => {
+    if (this.esCafeteria()) {
+      return this.credencial()?.cafeteria_nombre ?? MENSAJES.terminal.cafeteriaPendiente;
+    }
+    return (
       this.cafeteriaActual()?.nombre ??
       this.credencial()?.cafeteria_nombre ??
       this.cafeterias()[0]?.nombre ??
-      MENSAJES.terminal.cafeteriaPendiente,
-  );
+      MENSAJES.terminal.cafeteriaPendiente
+    );
+  });
   protected readonly tituloAviso = computed(
     () => `${MENSAJES.terminal.avisoRecibido} ${this.nombreTurno().toLowerCase()} de hoy`,
   );
 
+  protected readonly auth = inject(AuthService);
   protected readonly camara = inject(CamaraService);
   protected readonly sonidos = inject(SonidosService);
+  /** El operador de cafetería no elige turno ni cafetería: los toma de la cuenta. */
+  protected readonly esCafeteria = computed(() => this.auth.rol() === 'cafeteria');
   protected readonly textoCamara = computed(() => TEXTO_CAMARA[this.camara.estado()]);
   protected readonly camaraActiva = computed(() => this.camara.estado() === 'activa');
   protected readonly requiereReanudar = computed(() => {
@@ -225,6 +233,7 @@ export class TerminalPagina {
   );
   protected readonly esEspera = computed(() => this.estado() === 'espera');
 
+  private readonly router = inject(Router);
   private readonly estudiantes = inject(ESTUDIANTES_REPOSITORY);
   private readonly asistencia = inject(ASISTENCIA_REPOSITORY);
   private readonly facial = inject(FACIAL_REPOSITORY);
@@ -270,7 +279,8 @@ export class TerminalPagina {
     try {
       const resuelta = await this.estudiantes.resolverCredencial(valor);
       if (!this.destruido) {
-        if (resuelta.cafeteria_id !== null) this.cafeteriaId.set(resuelta.cafeteria_id);
+        if (!this.esCafeteria() && resuelta.cafeteria_id !== null)
+          this.cafeteriaId.set(resuelta.cafeteria_id);
         this.credencial.set(resuelta);
       }
     } catch (e) {
@@ -337,7 +347,7 @@ export class TerminalPagina {
       await this.asistencia.registrar({
         estudiante_id: resuelta.estudiante_id,
         tipo_servicio_id: this.turno(),
-        cafeteria_id: this.cafeteriaId() ?? undefined,
+        cafeteria_id: this.cafeteriaParaEnvio(),
         metodo: verificacion.metodo,
         imagen: verificacion.fotograma ? dataUrlABlob(verificacion.fotograma) : null,
         codigo_lector: resuelta.codigo_lector,
@@ -383,7 +393,7 @@ export class TerminalPagina {
       await this.asistencia.contingencia({
         estudiante_id: resuelta.estudiante_id,
         tipo_servicio_id: this.turno(),
-        cafeteria_id: this.cafeteriaId() ?? undefined,
+        cafeteria_id: this.cafeteriaParaEnvio(),
         metodo: 'credencial',
         codigo_lector: resuelta.codigo_lector,
         motivo,
@@ -430,11 +440,25 @@ export class TerminalPagina {
       const cafeterias = await this.cafeteriasRepo.listar(true);
       if (this.destruido) return;
       this.cafeterias.set(cafeterias);
-      if (cafeterias.length > 0 && this.cafeteriaId() === null)
+      if (!this.esCafeteria() && cafeterias.length > 0 && this.cafeteriaId() === null)
         this.cafeteriaId.set(cafeterias[0].id);
     } catch {
       // La cafetería de la credencial se usa como respaldo si el catálogo falla.
     }
+  }
+
+  /** La cuenta de cafetería no envía `cafeteria_id`: el backend usa la asignada. */
+  private cafeteriaParaEnvio(): number | undefined {
+    return this.esCafeteria() ? undefined : (this.cafeteriaId() ?? undefined);
+  }
+
+  protected async cerrarSesion(): Promise<void> {
+    try {
+      await this.auth.logout();
+    } catch {
+      // La sesión local ya se limpió; no se bloquea la salida si falla la API.
+    }
+    await this.router.navigate(['/login']);
   }
 
   private async verificar(resuelta: CredencialResuelta): Promise<ResultadoValidacion> {

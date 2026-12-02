@@ -15,6 +15,7 @@ export const routes: Routes = [
   {
     path: 'terminal',
     title: 'SIGBA · Terminal de cafetería',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./caracteristicas/terminal/terminal.pagina').then((modulo) => modulo.TerminalPagina),
   },

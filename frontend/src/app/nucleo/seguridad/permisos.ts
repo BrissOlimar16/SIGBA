@@ -6,7 +6,7 @@ import { Rol } from '@nucleo/dominio';
  */
 
 /** Rutas que no requieren sesión. Siguen accesibles con cualquier rol. */
-export const RUTAS_PUBLICAS = ['/login', '/terminal'] as const;
+export const RUTAS_PUBLICAS = ['/login'] as const;
 
 const RUTAS_ADMIN: readonly string[] = [
   '/admin/inicio',
@@ -30,7 +30,7 @@ export const RUTAS_POR_ROL: Record<Rol, readonly string[]> = {
   admin: RUTAS_ADMIN.filter(
     (ruta) => !['/admin/usuarios', '/admin/configuracion', '/admin/bitacora'].includes(ruta),
   ),
-  cafeteria: [],
+  cafeteria: ['/terminal'],
 };
 
 export function rutasPermitidas(rol: Rol | null): readonly string[] {

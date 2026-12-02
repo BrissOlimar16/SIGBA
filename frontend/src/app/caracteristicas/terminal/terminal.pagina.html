@@ -67,6 +67,17 @@
           sonidos.silenciado() ? MENSAJES.terminal.sonidoActivar : MENSAJES.terminal.sonidoSilenciar
         }}</span>
       </button>
+      @if (auth.enabled()) {
+        <button
+          type="button"
+          [class]="clasesControl()"
+          [attr.aria-label]="MENSAJES.cerrarSesion"
+          (click)="cerrarSesion()"
+        >
+          <app-icono nombre="salir" [tamano]="15" />
+          <span class="hidden sm:inline">{{ MENSAJES.cerrarSesion }}</span>
+        </button>
+      }
     </div>
   </header>
 
@@ -76,51 +87,67 @@
         <div
           class="mx-auto mb-6 flex w-full flex-col items-center justify-between gap-3 rounded-xl border border-borde bg-superficie p-3 text-left sm:flex-row"
         >
-          <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
-              {{ MENSAJES.terminal.turno }}
-            </span>
+          @if (esCafeteria()) {
             <div
-              class="inline-flex rounded-lg border border-borde-control p-0.5"
-              role="group"
-              [attr.aria-label]="MENSAJES.terminal.seleccionarTurno"
+              class="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold text-texto"
+              data-prueba="resumen-operador"
             >
-              <button
-                type="button"
-                class="min-h-9 rounded-md px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-fondo"
-                [class.bg-primario]="turno() === 1"
-                [class.text-white]="turno() === 1"
-                [attr.aria-pressed]="turno() === 1"
-                (click)="seleccionarTurno(1)"
-              >
-                {{ MENSAJES.terminal.desayuno }}
-              </button>
-              <button
-                type="button"
-                class="min-h-9 rounded-md px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-fondo"
-                [class.bg-primario]="turno() === 2"
-                [class.text-white]="turno() === 2"
-                [attr.aria-pressed]="turno() === 2"
-                (click)="seleccionarTurno(2)"
-              >
-                {{ MENSAJES.terminal.comida }}
-              </button>
+              <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
+                {{ MENSAJES.terminal.turno }}
+              </span>
+              <span>{{ nombreTurno() }}</span>
+              <span class="text-texto-suave">·</span>
+              <span>{{ nombreCafeteria() }}</span>
             </div>
-          </div>
-          <label class="flex w-full items-center justify-between gap-2 text-sm sm:w-auto">
-            <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
-              {{ MENSAJES.becas.cafeteria }}
-            </span>
-            <select
-              class="min-h-9 rounded-lg border border-borde-control bg-superficie px-2 text-sm font-semibold text-texto outline-none focus:border-primario"
-              [value]="cafeteriaId() ?? ''"
-              (change)="cambiarCafeteria($event)"
-            >
-              @for (cafeteria of cafeterias(); track cafeteria.id) {
-                <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
-              }
-            </select>
-          </label>
+          } @else {
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
+                {{ MENSAJES.terminal.turno }}
+              </span>
+              <div
+                class="inline-flex rounded-lg border border-borde-control p-0.5"
+                role="group"
+                [attr.aria-label]="MENSAJES.terminal.seleccionarTurno"
+                data-prueba="selector-turno"
+              >
+                <button
+                  type="button"
+                  class="min-h-9 rounded-md px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-fondo"
+                  [class.bg-primario]="turno() === 1"
+                  [class.text-white]="turno() === 1"
+                  [attr.aria-pressed]="turno() === 1"
+                  (click)="seleccionarTurno(1)"
+                >
+                  {{ MENSAJES.terminal.desayuno }}
+                </button>
+                <button
+                  type="button"
+                  class="min-h-9 rounded-md px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-fondo"
+                  [class.bg-primario]="turno() === 2"
+                  [class.text-white]="turno() === 2"
+                  [attr.aria-pressed]="turno() === 2"
+                  (click)="seleccionarTurno(2)"
+                >
+                  {{ MENSAJES.terminal.comida }}
+                </button>
+              </div>
+            </div>
+            <label class="flex w-full items-center justify-between gap-2 text-sm sm:w-auto">
+              <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
+                {{ MENSAJES.becas.cafeteria }}
+              </span>
+              <select
+                class="min-h-9 rounded-lg border border-borde-control bg-superficie px-2 text-sm font-semibold text-texto outline-none focus:border-primario"
+                [value]="cafeteriaId() ?? ''"
+                (change)="cambiarCafeteria($event)"
+                data-prueba="selector-cafeteria"
+              >
+                @for (cafeteria of cafeterias(); track cafeteria.id) {
+                  <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
+                }
+              </select>
+            </label>
+          }
         </div>
         <div
           class="mx-auto mb-6 grid size-20 place-items-center rounded-[28px] bg-primario-tinte text-primario sm:mb-7 sm:size-24"
