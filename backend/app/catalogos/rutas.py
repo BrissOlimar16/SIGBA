@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from app import modelos
 from app.database import get_db
 from app.dependencias import require_roles
-from app.esquemas import CafeteriaOut, CupoUpdate, PeriodoCafeteriaOut, PeriodoOut
+from app.esquemas import (
+    CafeteriaOut,
+    CupoUpdate,
+    PeriodoCafeteriaOut,
+    PeriodoOut,
+    TipoServicioOut,
+)
 from app.modelos import Rol
 
 router = APIRouter(prefix="/api", tags=["catalogos"])
@@ -28,6 +34,14 @@ def listar_cafeterias(
     usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
 ) -> list[modelos.Cafeteria]:
     return db.query(modelos.Cafeteria).order_by(modelos.Cafeteria.nombre).all()
+
+
+@router.get("/tipos-servicio", response_model=list[TipoServicioOut])
+def listar_tipos_servicio(
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
+) -> list[modelos.TipoServicio]:
+    return db.query(modelos.TipoServicio).order_by(modelos.TipoServicio.hora_inicio).all()
 
 
 @router.get("/periodos", response_model=list[PeriodoOut])
