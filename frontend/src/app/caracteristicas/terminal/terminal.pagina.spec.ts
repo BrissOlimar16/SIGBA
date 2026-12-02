@@ -7,11 +7,12 @@ import { CamaraService } from '@nucleo/camara/camara.service';
 import { SonidosService } from '@nucleo/audio/sonidos.service';
 import { provideMockData } from '@nucleo/datos';
 import { AuthService, TokenStorage, crearTokensMock } from '@nucleo/auth';
-import { ApiError, CredencialResuelta, Rol } from '@nucleo/dominio';
+import { ApiError, CredencialResuelta, Rol, TipoServicioOut } from '@nucleo/dominio';
 import {
   ASISTENCIA_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
   FACIAL_REPOSITORY,
+  TIPOS_SERVICIO_REPOSITORY,
 } from '@nucleo/repositorios';
 
 type Componente = {
@@ -38,6 +39,7 @@ interface Opciones {
   permitirContingencia?: boolean;
   authEnabled?: boolean;
   rol?: Rol | null;
+  tiposServicio?: TipoServicioOut[];
 }
 
 const CODIGO = '1234567890';
@@ -72,6 +74,8 @@ function setup(opciones: Opciones = {}) {
   const registrar = vi.spyOn(TestBed.inject(ASISTENCIA_REPOSITORY), 'registrar');
   const contingencia = vi.spyOn(TestBed.inject(ASISTENCIA_REPOSITORY), 'contingencia');
   const validar = vi.spyOn(TestBed.inject(FACIAL_REPOSITORY), 'validar');
+  const tipos = vi.spyOn(TestBed.inject(TIPOS_SERVICIO_REPOSITORY), 'listar');
+  if (opciones.tiposServicio) tipos.mockResolvedValue(opciones.tiposServicio);
   const fixture = TestBed.createComponent(TerminalPagina);
   fixture.componentRef.setInput('tipoServicioId', 1);
   if (opciones.requiereFacial !== undefined)
@@ -89,6 +93,7 @@ function setup(opciones: Opciones = {}) {
     registrar,
     contingencia,
     validar,
+    tipos,
   };
 }
 
@@ -350,6 +355,21 @@ describe('TerminalPagina', () => {
     fixture.detectChanges();
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('rechazo');
     expect(raiz.querySelector('[data-prueba="contingencia"]')).toBeFalsy();
+  });
+
+  it('envía el id real de tipos de servicio según el turno', async () => {
+    const { c, registrar } = setup({
+      requiereFacial: false,
+      tiposServicio: [
+        { id: 10, nombre: 'desayuno', hora_inicio: '07:30', hora_fin: '12:00' },
+        { id: 11, nombre: 'comida', hora_inicio: '13:00', hora_fin: '15:30' },
+      ],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await leerCodigo(c);
+    await c.confirmar();
+
+    expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ tipo_servicio_id: 10 }));
   });
 
   it('con validación facial desactivada registra por credencial', async () => {

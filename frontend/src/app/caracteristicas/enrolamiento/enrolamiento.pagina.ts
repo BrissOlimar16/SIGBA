@@ -4,7 +4,9 @@ import {
   DestroyRef,
   ElementRef,
   computed,
+  effect,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -30,6 +32,7 @@ const VERSION_POLITICA = 'v1';
 })
 export class EnrolamientoPagina {
   protected readonly MENSAJES = MENSAJES;
+  protected readonly estudianteId = input<string | number | null>(null);
   protected readonly consentimiento = signal(false);
   protected readonly capturas = signal(0);
   protected readonly consulta = signal('');
@@ -59,6 +62,12 @@ export class EnrolamientoPagina {
   private destruido = false;
 
   constructor() {
+    effect(() => {
+      const id = this.estudianteId();
+      if (id !== null && id !== undefined && String(id).trim() !== '') {
+        void this.cargarPorId(String(id));
+      }
+    });
     this.destroyRef.onDestroy(() => {
       this.destruido = true;
       this.camara.detener();
@@ -97,8 +106,9 @@ export class EnrolamientoPagina {
     try {
       const resultados = await this.estudiantes.listar({ matricula });
       if (this.destruido) return;
-      this.estudiante.set(resultados[0] ?? null);
-      if (!resultados.length) this.mensaje.set(MENSAJES.enrolamiento.noEncontrado);
+      const exacto = resultados.find((e) => e.matricula === matricula) ?? null;
+      this.estudiante.set(exacto);
+      if (!exacto) this.mensaje.set(MENSAJES.enrolamiento.noEncontrado);
     } catch {
       if (!this.destruido) this.mensaje.set(MENSAJES.facial.errorRegistro);
     } finally {
@@ -172,6 +182,21 @@ export class EnrolamientoPagina {
       if (resultado !== 'exitoso') throw new ApiError(422, MENSAJES.facial.livenessFallido);
     } finally {
       if (!this.destruido) this.verificando.set(false);
+    }
+  }
+
+  private async cargarPorId(valor: string): Promise<void> {
+    const id = Number(valor);
+    if (!Number.isInteger(id) || id <= 0) return;
+    try {
+      const estudiante = await this.estudiantes.obtener(id);
+      if (this.destruido) return;
+      this.consulta.set(estudiante.matricula);
+      this.estudiante.set(estudiante);
+      this.mensaje.set('');
+    } catch (e) {
+      if (this.destruido) return;
+      this.mensaje.set(e instanceof ApiError ? e.detail : MENSAJES.enrolamiento.noEncontrado);
     }
   }
 

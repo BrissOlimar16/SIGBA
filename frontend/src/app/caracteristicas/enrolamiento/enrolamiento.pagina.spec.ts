@@ -39,6 +39,7 @@ function setup() {
     raiz: fixture.nativeElement as HTMLElement,
     c: fixture.componentInstance as unknown as Componente,
     camara: TestBed.inject(CamaraService),
+    estudiantes: TestBed.inject(ESTUDIANTES_REPOSITORY),
     registrar,
     validar,
     consentimiento,
@@ -71,6 +72,31 @@ describe('EnrolamientoPagina', () => {
     expect(raiz.querySelector('[data-prueba="alumno-seleccionado"]')?.textContent).toContain(
       'María Fernanda',
     );
+  });
+
+  it('selecciona solo la coincidencia exacta de matrícula', async () => {
+    const { c, estudiantes } = setup();
+    const parcial = { ...(await estudiantes.obtener(1)), id: 40, matricula: '2024102840' };
+    const exacto = { ...parcial, id: 41, matricula: '202410284' };
+    vi.spyOn(estudiantes, 'listar').mockResolvedValueOnce([parcial, exacto]);
+    c.consulta.set('202410284');
+
+    await c.buscar();
+
+    expect(c.estudiante()?.id).toBe(41);
+  });
+
+  it('carga el alumno exacto desde el query param estudianteId', async () => {
+    const { fixture, c, estudiantes } = setup();
+    const esperado = { ...(await estudiantes.obtener(2)), id: 77, matricula: 'Q77' };
+    vi.spyOn(estudiantes, 'obtener').mockResolvedValue(esperado);
+    fixture.componentRef.setInput('estudianteId', 77);
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fixture.detectChanges();
+
+    expect(c.estudiante()?.id).toBe(77);
+    expect(c.consulta()).toBe('Q77');
   });
 
   it('sin consentimiento no cuenta capturas', () => {

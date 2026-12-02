@@ -32,9 +32,10 @@ import {
   CAFETERIAS_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
   FACIAL_REPOSITORY,
+  TIPOS_SERVICIO_REPOSITORY,
 } from '@nucleo/repositorios';
 import { dataUrlABlob } from '@nucleo/multipart';
-import { DESAYUNO, Turno, detectarTurno } from '@nucleo/terminal/turno';
+import { COMIDA, DESAYUNO, Turno, detectarTurno } from '@nucleo/terminal/turno';
 
 type ClaveEstado = EstadoTerminal['clave'];
 type EstadoFacial =
@@ -100,6 +101,7 @@ export class TerminalPagina {
   protected readonly tipoServicioId = input<Turno | null>(null);
 
   protected readonly turno = signal<Turno>(detectarTurno());
+  private readonly idsServicio = signal<Record<Turno, number>>({ 1: DESAYUNO, 2: COMIDA });
   protected readonly cafeterias = signal<Cafeteria[]>([]);
   protected readonly cafeteriaId = signal<number | null>(null);
   protected readonly nombreTurno = computed(() =>
@@ -238,6 +240,7 @@ export class TerminalPagina {
   private readonly asistencia = inject(ASISTENCIA_REPOSITORY);
   private readonly facial = inject(FACIAL_REPOSITORY);
   private readonly cafeteriasRepo = inject(CAFETERIAS_REPOSITORY);
+  private readonly tiposServicioRepo = inject(TIPOS_SERVICIO_REPOSITORY);
   private readonly entradaCodigo = viewChild<ElementRef<HTMLInputElement>>('entradaCodigo');
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly destroyRef = inject(DestroyRef);
@@ -249,6 +252,7 @@ export class TerminalPagina {
       if (tipo !== null) this.turno.set(tipo);
     });
     void this.cargarCafeterias();
+    void this.cargarTiposServicio();
     effect(() => {
       const entrada = this.entradaCodigo();
       if (this.esEspera() && entrada) {
@@ -346,7 +350,7 @@ export class TerminalPagina {
 
       await this.asistencia.registrar({
         estudiante_id: resuelta.estudiante_id,
-        tipo_servicio_id: this.turno(),
+        tipo_servicio_id: this.idServicio(),
         cafeteria_id: this.cafeteriaParaEnvio(),
         metodo: verificacion.metodo,
         imagen: verificacion.fotograma ? dataUrlABlob(verificacion.fotograma) : null,
@@ -392,7 +396,7 @@ export class TerminalPagina {
     try {
       await this.asistencia.contingencia({
         estudiante_id: resuelta.estudiante_id,
-        tipo_servicio_id: this.turno(),
+        tipo_servicio_id: this.idServicio(),
         cafeteria_id: this.cafeteriaParaEnvio(),
         metodo: 'credencial',
         codigo_lector: resuelta.codigo_lector,
@@ -433,6 +437,22 @@ export class TerminalPagina {
 
   protected async reanudarCamara(): Promise<void> {
     await this.camara.reanudar(this.video()?.nativeElement);
+  }
+
+  private idServicio(): number {
+    return this.idsServicio()[this.turno()];
+  }
+
+  private async cargarTiposServicio(): Promise<void> {
+    try {
+      const tipos = await this.tiposServicioRepo.listar();
+      if (this.destruido) return;
+      const desayuno = tipos.find((t) => t.nombre === 'desayuno')?.id ?? DESAYUNO;
+      const comida = tipos.find((t) => t.nombre === 'comida')?.id ?? COMIDA;
+      this.idsServicio.set({ 1: desayuno, 2: comida });
+    } catch {
+      // Se conservan los ids semánticos si el catálogo no está disponible.
+    }
   }
 
   private async cargarCafeterias(): Promise<void> {
