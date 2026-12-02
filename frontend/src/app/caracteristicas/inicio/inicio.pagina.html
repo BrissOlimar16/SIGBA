@@ -1,153 +1,170 @@
 <div class="space-y-6">
-  <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    @for (metrica of metricas; track metrica.etiqueta) {
-      <app-tarjeta-metrica
-        [etiqueta]="metrica.etiqueta"
-        [valor]="metrica.valor"
-        [detalle]="metrica.detalle"
-        [icono]="metrica.icono"
-        [tono]="metrica.tono"
-        [tendencia]="metrica.tendencia"
-      />
-    }
-  </section>
+  @if (cargando()) {
+    <app-estado-carga />
+  } @else if (error()) {
+    <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
+  } @else {
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      @for (metrica of metricas(); track metrica.etiqueta) {
+        <app-tarjeta-metrica
+          [etiqueta]="metrica.etiqueta"
+          [valor]="metrica.valor"
+          [detalle]="metrica.detalle"
+          [icono]="metrica.icono"
+          [tono]="metrica.tono"
+          [tendencia]="metrica.tendencia"
+        />
+      }
+    </section>
 
-  <section class="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
-    <app-panel [titulo]="MENSAJES.inicio.entregasHoy" [subtitulo]="MENSAJES.inicio.seguimiento">
-      <div accion class="flex rounded-lg bg-fondo p-1">
-        <button
-          type="button"
-          class="rounded-md px-3 py-1.5 text-xs font-semibold"
-          [class.bg-superficie]="comida() === 'desayuno'"
-          [class.text-primario]="comida() === 'desayuno'"
-          [class.text-texto-suave]="comida() !== 'desayuno'"
-          (click)="comida.set('desayuno')"
-        >
-          {{ MENSAJES.inicio.desayuno }}
-        </button>
-        <button
-          type="button"
-          class="rounded-md px-3 py-1.5 text-xs font-semibold"
-          [class.bg-superficie]="comida() === 'comida'"
-          [class.text-primario]="comida() === 'comida'"
-          [class.text-texto-suave]="comida() !== 'comida'"
-          (click)="comida.set('comida')"
-        >
-          {{ MENSAJES.inicio.comida }}
-        </button>
-      </div>
-      <div class="space-y-6 p-5">
-        @for (fila of entregas(); track fila.nombre) {
-          <div>
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 text-sm font-semibold text-texto">
-                <app-icono nombre="edificio" [tamano]="16" />{{ fila.nombre }}
+    <section class="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <app-panel [titulo]="MENSAJES.inicio.entregasHoy" [subtitulo]="MENSAJES.inicio.seguimiento">
+        <div accion class="flex rounded-lg bg-fondo p-1">
+          <button
+            type="button"
+            class="rounded-md px-3 py-1.5 text-xs font-semibold"
+            [class.bg-superficie]="servicio() === 1"
+            [class.text-primario]="servicio() === 1"
+            [class.text-texto-suave]="servicio() !== 1"
+            (click)="cambiarServicio(1)"
+          >
+            {{ MENSAJES.inicio.desayuno }}
+          </button>
+          <button
+            type="button"
+            class="rounded-md px-3 py-1.5 text-xs font-semibold"
+            [class.bg-superficie]="servicio() === 2"
+            [class.text-primario]="servicio() === 2"
+            [class.text-texto-suave]="servicio() !== 2"
+            (click)="cambiarServicio(2)"
+          >
+            {{ MENSAJES.inicio.comida }}
+          </button>
+        </div>
+        <div class="space-y-6 p-5">
+          @for (fila of entregas(); track fila.cafeteriaId) {
+            <div>
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-sm font-semibold text-texto">
+                  <app-icono nombre="edificio" [tamano]="16" />{{ fila.nombre }}
+                </div>
+                <span class="text-sm font-bold tabular-nums text-texto">
+                  {{ fila.count
+                  }}<span class="font-normal text-texto-suave"> / {{ fila.total }}</span>
+                </span>
               </div>
-              <span class="text-sm font-bold tabular-nums text-texto">
-                {{ fila.count
-                }}<span class="font-normal text-texto-suave"> / {{ fila.total }}</span>
-              </span>
+              <div class="h-2.5 overflow-hidden rounded-full bg-fondo">
+                <div
+                  class="h-full rounded-full"
+                  [class]="fila.color"
+                  [style.width.%]="porcentaje(fila.count, fila.total)"
+                ></div>
+              </div>
+              <p class="mt-1.5 text-xs text-texto-suave">
+                {{ porcentaje(fila.count, fila.total) }}{{ MENSAJES.inicio.porcentajeEntregas }}
+              </p>
             </div>
-            <div class="h-2.5 overflow-hidden rounded-full bg-fondo">
+          } @empty {
+            <p class="text-sm text-texto-suave">No hay cafeterías activas.</p>
+          }
+        </div>
+      </app-panel>
+
+      <app-panel
+        [titulo]="MENSAJES.inicio.cafeteriasEstado"
+        [subtitulo]="MENSAJES.inicio.conexionTiempoReal"
+      >
+        <div class="divide-y divide-borde">
+          @for (cafeteria of cafeterias(); track cafeteria.id) {
+            <div class="flex items-center justify-between gap-3 px-5 py-4">
+              <div class="flex min-w-0 items-center gap-3">
+                <span
+                  class="grid size-9 shrink-0 place-items-center rounded-lg"
+                  [class]="
+                    cafeteria.activa
+                      ? 'bg-exito-tinte text-exito-texto'
+                      : 'bg-error-tinte text-error-texto'
+                  "
+                >
+                  <app-icono nombre="edificio" [tamano]="17" />
+                </span>
+                <p class="truncate text-sm font-semibold text-texto">{{ cafeteria.nombre }}</p>
+              </div>
+              <app-distintivo-estado [tipo]="cafeteria.activa ? 'exito' : 'error'">
+                {{ cafeteria.activa ? MENSAJES.inicio.activa : MENSAJES.inicio.inactiva }}
+              </app-distintivo-estado>
+            </div>
+          } @empty {
+            <p class="p-5 text-sm text-texto-suave">No hay cafeterías registradas.</p>
+          }
+        </div>
+        <div class="m-4 rounded-lg bg-info-tinte p-3 text-xs leading-relaxed text-info-texto">
+          <span class="font-bold">i</span
+          ><span class="ml-2">{{ MENSAJES.inicio.intentosPendiente }}</span>
+        </div>
+      </app-panel>
+    </section>
+
+    <section class="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <app-panel
+        [titulo]="MENSAJES.inicio.ultimasIncidencias"
+        [subtitulo]="MENSAJES.inicio.faltasRecientes"
+      >
+        <div class="divide-y divide-borde">
+          @for (incidencia of incidencias(); track incidencia.id) {
+            <div class="flex items-center gap-4 px-5 py-3.5">
+              <time class="w-24 shrink-0 text-xs font-semibold tabular-nums text-texto-suave">{{
+                incidencia.fecha
+              }}</time>
+              <span class="size-2 shrink-0 rounded-full bg-advertencia"></span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-texto">{{ incidencia.alumno }}</p>
+                <p class="mt-0.5 truncate text-xs text-texto-suave">{{ incidencia.detalle }}</p>
+              </div>
+            </div>
+          } @empty {
+            <p class="p-5 text-sm text-texto-suave">{{ MENSAJES.inicio.sinActividad }}</p>
+          }
+        </div>
+      </app-panel>
+
+      <app-panel
+        [titulo]="MENSAJES.inicio.resumenPeriodo"
+        [subtitulo]="periodo()?.nombre ?? MENSAJES.inicio.sinPeriodoActivo"
+      >
+        <div class="space-y-4 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span class="text-texto-suave">{{ MENSAJES.inicio.alumnosActivos }}</span>
+            <strong class="text-texto">{{ resumen().alumnosActivos }}</strong>
+          </div>
+          @for (fila of resumen().cafeterias; track fila.cafeteriaId) {
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span class="text-texto-suave"
+                >{{ fila.nombre }} · {{ MENSAJES.inicio.ocupacion }}</span
+              >
+              <strong class="text-texto">{{ fila.ocupados }} / {{ fila.cupo }}</strong>
+            </div>
+          }
+          <div class="border-t border-borde pt-4">
+            <div class="mb-2 flex justify-between text-xs">
+              <span class="text-texto-suave">{{ MENSAJES.inicio.cupoTotal }}</span>
+              <span class="font-bold text-primario">{{ resumen().ocupacion }}%</span>
+            </div>
+            <div class="h-2 rounded-full bg-fondo">
               <div
-                class="h-full rounded-full"
-                [class]="fila.color"
-                [style.width.%]="porcentaje(fila.count, fila.total)"
+                class="h-full rounded-full bg-primario"
+                [style.width.%]="resumen().ocupacion"
               ></div>
             </div>
-            <p class="mt-1.5 text-xs text-texto-suave">
-              {{ porcentaje(fila.count, fila.total) }}{{ MENSAJES.inicio.porcentajeEntregas }}
-            </p>
           </div>
-        }
-      </div>
-    </app-panel>
-
-    <app-panel
-      [titulo]="MENSAJES.inicio.estadoTerminales"
-      [subtitulo]="MENSAJES.inicio.conexionTiempoReal"
-    >
-      <div accion class="flex items-center gap-1.5 text-xs font-semibold text-exito-texto">
-        <span class="size-2 rounded-full bg-exito"></span>{{ MENSAJES.inicio.sistemaOperativo }}
-      </div>
-      <div class="divide-y divide-borde">
-        @for (terminal of terminales; track terminal.nombre) {
-          <div class="flex items-center justify-between gap-3 px-5 py-4">
-            <div class="flex min-w-0 items-center gap-3">
-              <span
-                class="grid size-9 shrink-0 place-items-center rounded-lg"
-                [class]="
-                  terminal.enLinea
-                    ? 'bg-exito-tinte text-exito-texto'
-                    : 'bg-error-tinte text-error-texto'
-                "
-              >
-                <app-icono [nombre]="terminal.enLinea ? 'wifi' : 'sin-wifi'" [tamano]="17" />
-              </span>
-              <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-texto">{{ terminal.nombre }}</p>
-                <p class="mt-0.5 truncate text-xs text-texto-suave">{{ terminal.tiempo }}</p>
-              </div>
-            </div>
-            <app-distintivo-estado [tipo]="terminal.enLinea ? 'exito' : 'error'">
-              {{ terminal.enLinea ? MENSAJES.inicio.enLinea : MENSAJES.inicio.desconectada }}
-            </app-distintivo-estado>
-          </div>
-        }
-      </div>
-      <div class="m-4 rounded-lg bg-info-tinte p-3 text-xs leading-relaxed text-info-texto">
-        <span class="font-bold">i</span
-        ><span class="ml-2">{{ MENSAJES.inicio.ultimaSincronizacion }}</span>
-      </div>
-    </app-panel>
-  </section>
-
-  <section class="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
-    <app-panel
-      [titulo]="MENSAJES.inicio.ultimasIncidencias"
-      [subtitulo]="MENSAJES.inicio.actividadReciente"
-    >
-      <button accion type="button" class="text-xs font-semibold text-primario hover:underline">
-        {{ MENSAJES.inicio.verTodas }}
-      </button>
-      <div class="divide-y divide-borde">
-        @for (incidencia of MENSAJES.inicio.incidencias; track incidencia[0]) {
-          <div class="flex items-center gap-4 px-5 py-3.5">
-            <time class="w-12 shrink-0 text-xs font-semibold tabular-nums text-texto-suave">{{
-              incidencia[0]
-            }}</time>
-            <span class="size-2 shrink-0 rounded-full bg-advertencia"></span>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-texto">{{ incidencia[1] }}</p>
-              <p class="mt-0.5 truncate text-xs text-texto-suave">{{ incidencia[2] }}</p>
-            </div>
-            <app-icono nombre="derecha" [tamano]="17" />
-          </div>
-        }
-      </div>
-    </app-panel>
-
-    <app-panel [titulo]="MENSAJES.inicio.resumenPeriodo" [subtitulo]="MENSAJES.periodoPendiente">
-      <div class="space-y-4 p-5">
-        @for (item of resumen; track item.etiqueta) {
-          <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span class="text-texto-suave">{{ item.etiqueta }}</span>
-            <strong class="text-texto">{{ item.valor }}</strong>
-          </div>
-        }
-        <div class="border-t border-borde pt-4">
-          <div class="mb-2 flex justify-between text-xs">
-            <span class="text-texto-suave">{{ MENSAJES.inicio.cupoTotal }}</span>
-            <span class="font-bold text-primario">96%</span>
-          </div>
-          <div class="h-2 rounded-full bg-fondo">
-            <div class="h-full w-[96%] rounded-full bg-primario"></div>
-          </div>
+          <a
+            routerLink="/admin/periodos"
+            class="inline-flex min-h-10 w-full items-center justify-between rounded-control border border-borde-control bg-superficie px-4 text-sm font-semibold text-texto hover:bg-fondo"
+          >
+            {{ MENSAJES.inicio.verPeriodo }}<app-icono nombre="derecha" [tamano]="16" />
+          </a>
         </div>
-        <app-boton variante="secundario" clase="w-full justify-between">
-          {{ MENSAJES.inicio.verPeriodo }}<app-icono nombre="derecha" [tamano]="16" />
-        </app-boton>
-      </div>
-    </app-panel>
-  </section>
+      </app-panel>
+    </section>
+  }
 </div>

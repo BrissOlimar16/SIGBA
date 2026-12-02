@@ -1,0 +1,214 @@
+<div class="space-y-5">
+  <div>
+    <h2 class="text-lg font-bold text-texto">{{ MENSAJES.faltas.titulo }}</h2>
+    <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.faltas.descripcion }}</p>
+  </div>
+
+  <div class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card">
+    <label class="flex max-w-sm flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.faltas.periodo }}
+      <select
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+        [value]="seleccionado() ?? ''"
+        (change)="cambiarPeriodo($event)"
+      >
+        @for (periodo of periodos(); track periodo.id) {
+          <option [value]="periodo.id">{{ periodo.nombre }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (aviso()) {
+    <p
+      class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto"
+      role="status"
+      data-prueba="aviso"
+    >
+      {{ aviso() }}
+    </p>
+  }
+  @if (error()) {
+    <p class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto" role="alert">{{ error() }}</p>
+  }
+
+  @if (accion(); as a) {
+    <div
+      class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="tituloAccion()"
+      data-prueba="accion-falta"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-texto">{{ tituloAccion() }}</h3>
+          <p class="text-sm text-texto-suave">
+            {{ nombreAlumno(a.falta) }} · {{ a.falta.fecha }} · {{ nombreServicio(a.falta) }}
+          </p>
+        </div>
+        <app-boton variante="secundario" (activar)="cerrarAccion()">{{
+          MENSAJES.alumnos.cancelar
+        }}</app-boton>
+      </div>
+      <label class="mt-3 flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.faltas.motivo }}
+        <textarea
+          rows="2"
+          class="rounded-lg border border-borde-control bg-superficie p-2 font-normal outline-none focus:border-primario"
+          [value]="motivo()"
+          (input)="actualizarMotivo($event)"
+        ></textarea>
+      </label>
+      @if (accionError()) {
+        <p class="mt-3 text-sm font-semibold text-error-texto" role="alert">{{ accionError() }}</p>
+      }
+      <div class="mt-3 flex flex-wrap gap-2">
+        <app-boton
+          [variante]="a.tipo === 'anular' ? 'peligro' : 'primario'"
+          [cargando]="accionEnviando()"
+          [deshabilitado]="accionEnviando()"
+          (activar)="confirmarAccion()"
+        >
+          {{ a.tipo === 'anular' ? MENSAJES.faltas.anular : MENSAJES.faltas.crearPermiso }}
+        </app-boton>
+        <app-boton variante="secundario" (activar)="cerrarAccion()">{{
+          MENSAJES.alumnos.cancelar
+        }}</app-boton>
+      </div>
+    </div>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga />
+  } @else {
+    <app-panel [titulo]="MENSAJES.faltas.faltasTitulo" [subtitulo]="MENSAJES.faltas.descripcion">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[900px] text-left">
+          <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
+            <tr>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.fechaServicio }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.alumno }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.cafeteria }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.estado }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.acciones }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-borde">
+            @for (falta of faltas(); track falta.id) {
+              <tr class="hover:bg-fondo">
+                <td class="whitespace-nowrap px-5 py-4 text-sm">
+                  <span class="font-semibold text-texto">{{ falta.fecha }}</span>
+                  <span class="block text-xs text-texto-suave">{{ nombreServicio(falta) }}</span>
+                </td>
+                <td class="whitespace-nowrap px-5 py-4 text-sm text-texto">
+                  {{ nombreAlumno(falta) }}
+                </td>
+                <td class="whitespace-nowrap px-5 py-4 text-sm text-texto-suave">
+                  {{ nombreCafeteria(falta) }}
+                </td>
+                <td class="px-5 py-4">
+                  <app-distintivo-estado [tipo]="estadoFalta(falta).tipo">{{
+                    estadoFalta(falta).texto
+                  }}</app-distintivo-estado>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                    @if (!falta.anulada && auth.puedeAdministrar()) {
+                      <button
+                        type="button"
+                        class="rounded-md border border-error px-2 py-1 text-error-texto hover:bg-error-tinte"
+                        (click)="abrirAccion('anular', falta)"
+                      >
+                        {{ MENSAJES.faltas.anular }}
+                      </button>
+                      @if (!falta.justificada && !permisoDe(falta)) {
+                        <button
+                          type="button"
+                          class="rounded-md border border-borde-control px-2 py-1 text-texto hover:bg-fondo"
+                          (click)="abrirAccion('permiso', falta)"
+                        >
+                          {{ MENSAJES.faltas.crearPermiso }}
+                        </button>
+                      } @else if (permisoDe(falta)) {
+                        <span class="self-center text-texto-suave">{{
+                          MENSAJES.faltas.yaTienePermiso
+                        }}</span>
+                      }
+                    } @else {
+                      <span class="text-texto-suave">—</span>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="px-5 py-10 text-center">
+                  <app-estado-vacio [mensaje]="MENSAJES.faltas.sinFaltas" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-panel>
+
+    <app-panel [titulo]="MENSAJES.faltas.permisosTitulo">
+      <p
+        class="mx-5 mt-4 rounded-lg bg-info-tinte p-3 text-xs font-semibold text-info-texto"
+        role="status"
+      >
+        {{ MENSAJES.pendienteBackend }} Falta el endpoint para rechazar un permiso; por ahora solo
+        se puede autorizar.
+      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-left">
+          <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
+            <tr>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.permisoDeFalta }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.motivo }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.estado }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.faltas.acciones }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-borde">
+            @for (permiso of permisos(); track permiso.id) {
+              <tr class="hover:bg-fondo">
+                <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-texto">
+                  #{{ permiso.falta_id }}
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">{{ permiso.motivo ?? '—' }}</td>
+                <td class="px-5 py-4">
+                  <app-distintivo-estado [tipo]="permiso.estatus">{{
+                    permiso.estatus
+                  }}</app-distintivo-estado>
+                </td>
+                <td class="px-5 py-4">
+                  @if (permiso.estatus === 'pendiente' && auth.esSuperadmin()) {
+                    <app-boton
+                      variante="secundario"
+                      [cargando]="autorizando() === permiso.id"
+                      [deshabilitado]="autorizando() !== null"
+                      (activar)="autorizar(permiso)"
+                      >{{ MENSAJES.faltas.autorizar }}</app-boton
+                    >
+                  } @else if (permiso.estatus === 'pendiente') {
+                    <span class="text-xs text-texto-suave">Requiere superadmin</span>
+                  } @else {
+                    <span class="text-xs text-texto-suave">—</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="px-5 py-10 text-center">
+                  <app-estado-vacio [mensaje]="MENSAJES.faltas.sinPermisos" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-panel>
+  }
+</div>

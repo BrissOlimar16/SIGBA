@@ -23,7 +23,7 @@ export class ConfiguracionPagina {
   protected readonly cuentaRegresiva = signal(30);
   protected readonly fotogramas = signal(3);
   protected readonly mostrarResultado = signal(4);
-  protected readonly guardado = signal(false);
+  protected readonly pendiente = signal(false);
 
   protected actualizarUmbral(evento: Event): void {
     this.umbral.set(Number((evento.target as HTMLInputElement).value));
@@ -34,6 +34,7 @@ export class ConfiguracionPagina {
   }
 
   protected guardar(): void {
-    this.guardado.set(true);
+    // No existe endpoint de configuración: no se simula persistencia.
+    this.pendiente.set(true);
   }
 }
