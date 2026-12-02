@@ -1259,7 +1259,7 @@ Si el liveness pasivo falla mucho:
 | `becas` | id, estudiante_id, periodo_id, cafeteria_id, **estatus (`activa`/`pendiente_baja`/`cancelada`/`finalizada`)**, fecha_activacion, fecha_cancelacion, motivo |
 | `lista_espera` | id, periodo_id, nombres, apellidos, matricula (opcional), contacto, posicion (editable), estatus (`esperando`/`promovido`/`descartado`), creado_en |
 | `rostros` | id, estudiante_id, **embedding (bytea, 128 floats de SFace)**, version_modelo, calidad, creado_por, creado_en |
-| `asistencias` | id, beca_id, cafeteria_id, tipo_servicio_id, fecha_hora, similitud, liveness_score, metodo_identificacion (`credencial`/`matricula_manual`), origen (`normal`/`contingencia`), motivo, registrado_por |
+| `asistencias` | id, beca_id, cafeteria_id, tipo_servicio_id, fecha_hora, similitud, liveness_score, metodo_identificacion (`credencial`/`matricula_manual`/`rostro`), origen (`normal`/`contingencia`), motivo, registrado_por |
 | `faltas` | id, beca_id, tipo_servicio_id, fecha, anulada, motivo_anulacion, anulada_por |
 | `alertas` | id, beca_id, tipo (`riesgo` a las 5 / `baja` a las 6), estatus (`pendiente`/`atendida`), creada_en, atendida_por, atendida_en |
 | `intentos_verificacion` | id, estudiante_id (nulo), cafeteria_id, fecha_hora, resultado, similitud, motivo (sin foto) |
@@ -1286,10 +1286,13 @@ Restricciones clave:
 - Enrolamiento con 3 a 5 fotos y liveness también al enrolar.
 - Verificación 1:1 y detección de duplicados 1:N antes de guardar.
 - Repositorio de rostros en Postgres (`bytea`), identificando por `estudiante_id`.
-- Pruebas con fotos reales de la universidad.
+- Estado: implementado y probado con fotos reales de calibración local (`enroll 200`, `verify 0.962`, embedding de 512 bytes); falta la calibración formal con ~20 personas.
+- Umbral vigente: `FACE_MATCH_THRESHOLD=0.50` hasta completar la calibración formal.
+- Retención: el embedding se borra al revocar consentimiento, dar de baja o marcar inactivo al estudiante.
 
 ### Sprints 3 a 5
 - **Asistencia en cafetería**: credencial o matrícula tecleada, luego rostro, resultado y reinicio automático. Contingencia con registro manual posterior y auditoría.
+- Estado: implementado `/api/estudiantes/resolver-credencial`, `/api/asistencia/registrar`, `/api/asistencia/contingencia` y `/api/asistencia`; el frontend ya consume los cuatro flujos.
 - **Faltas y alertas**: planificador al cerrar cada ventana (12:05 y 15:35), solo lunes a viernes y sin días inhábiles. Alertas a las 5 y 6 faltas. La sexta pasa la beca a `pendiente_baja` y un Admin confirma. Botón "Anular faltas del día".
 - **Reportes**: PDF por parcial, con WeasyPrint.
 
