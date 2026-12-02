@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { LoginPagina } from './login.pagina';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import {
@@ -15,8 +15,16 @@ import { provideMockData } from '@nucleo/datos';
 
 const TOKENS: TokenPar = { access_token: 'a.b.c', refresh_token: 'r', token_type: 'bearer' };
 
-function setup(auth?: Partial<AuthRepository>) {
-  const providers = [provideRouter([]), ...provideMockData(), ...provideAuth()];
+function setup(auth?: Partial<AuthRepository>, returnUrl?: string) {
+  const providers = [
+    provideRouter([]),
+    ...provideMockData(),
+    ...provideAuth(),
+    {
+      provide: ActivatedRoute,
+      useValue: { snapshot: { queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}) } },
+    },
+  ];
   if (auth)
     providers.push({
       provide: AUTH_REPOSITORY,
@@ -62,6 +70,34 @@ describe('LoginPagina', () => {
     c.form.setValue({ username: 'admin', password: 'secret' });
     await c.enviar();
     expect(TestBed.inject(TokenStorage).tokens()?.access_token).toBeTruthy();
+    expect(nav).toHaveBeenCalledWith(['/admin/inicio']);
+  });
+
+  it('respeta el returnUrl interno de authGuard', async () => {
+    const f = setup(undefined, '/admin/alumnos');
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const c = f.componentInstance as unknown as {
+      form: { setValue: (v: { username: string; password: string }) => void };
+      enviar: () => Promise<void>;
+    };
+    c.form.setValue({ username: 'admin', password: 'secret' });
+    await c.enviar();
+    expect(nav).toHaveBeenCalledWith('/admin/alumnos');
+  });
+
+  it('ignora un returnUrl externo y usa el destino por rol', async () => {
+    const f = setup(undefined, 'https://ejemplo.com');
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const porUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const c = f.componentInstance as unknown as {
+      form: { setValue: (v: { username: string; password: string }) => void };
+      enviar: () => Promise<void>;
+    };
+    c.form.setValue({ username: 'admin', password: 'secret' });
+    await c.enviar();
+    expect(porUrl).not.toHaveBeenCalled();
     expect(nav).toHaveBeenCalledWith(['/admin/inicio']);
   });
 

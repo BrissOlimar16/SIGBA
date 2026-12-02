@@ -6,14 +6,14 @@ import { PanelComponent } from '@compartido/interfaz/panel';
 import { EstadoCargaComponent } from '@compartido/interfaz/estado-carga';
 import { EstadoErrorComponent } from '@compartido/interfaz/estado-error';
 import { MENSAJES } from '@nucleo/mensajes.es';
+import { AuthService } from '@nucleo/auth';
 import { EstatusPermiso, PermisoOut } from '@nucleo/dominio';
 import { PERMISOS_REPOSITORY } from '@nucleo/repositorios';
 import { ApiError } from '@nucleo/dominio';
 
 /**
- * Justificaciones. `PermisosRepository`. `EstatusPermiso`.
- * `GET /api/permisos`, `POST /api/permisos?falta_id=`, `POST /autorizar`.
- * Hoy mock; `POST rechazar` NO existe. `OnPush`.
+ * Justificaciones. `GET /api/permisos` y `POST /api/permisos/{id}/autorizar`
+ * (solo superadmin, como exige el backend). `OnPush`.
  */
 @Component({
   selector: 'app-justificaciones-pagina',
@@ -56,7 +56,7 @@ import { ApiError } from '@nucleo/dominio';
                   }}</app-distintivo-estado>
                 </td>
                 <td>
-                  @if (p.estatus === 'pendiente') {
+                  @if (p.estatus === 'pendiente' && auth.esSuperadmin()) {
                     <app-boton variante="secundario" (activar)="autorizar(p.id)"
                       >Autorizar</app-boton
                     >
@@ -78,6 +78,7 @@ import { ApiError } from '@nucleo/dominio';
 })
 export class JustificacionesPagina {
   protected readonly MENSAJES = MENSAJES;
+  protected readonly auth = inject(AuthService);
   private readonly repo = inject(PERMISOS_REPOSITORY);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);

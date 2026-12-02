@@ -18,6 +18,7 @@ import {
 import { MockEstudiantesRepository } from './mocks/mock-estudiantes.repository';
 import { MockFacialRepository } from './mocks/mock-facial.repository';
 import {
+  MockAsistenciaRepository,
   MockCafeteriasRepository,
   MockFaltasRepository,
   MockPeriodosRepository,
@@ -25,11 +26,7 @@ import {
   MockTiposServicioRepository,
 } from './mocks/mock-otros.repository';
 
-/**
- * Registra implementaciones MOCK de los repositorios. En la fase posterior,
- * sustituir por `{provide: ESTUDIANTES_REPOSITORY, useClass: HttpEstudiantesRepository}`…
- * sin tocar los componentes.
- */
+/** Registra implementaciones MOCK de los repositorios para tests y maqueta. */
 export function provideMockData(): Provider[] {
   return [
     { provide: ESTUDIANTES_REPOSITORY, useClass: MockEstudiantesRepository },
@@ -38,7 +35,15 @@ export function provideMockData(): Provider[] {
     { provide: CAFETERIAS_REPOSITORY, useClass: MockCafeteriasRepository },
     { provide: TIPOS_SERVICIO_REPOSITORY, useClass: MockTiposServicioRepository },
     { provide: PERIODOS_REPOSITORY, useClass: MockPeriodosRepository },
-    { provide: LISTA_ESPERA_REPOSITORY, useValue: { listar: async () => [] } },
+    {
+      provide: LISTA_ESPERA_REPOSITORY,
+      useValue: {
+        listar: async () => [],
+        crear: async () => {
+          throw new Error('pendiente');
+        },
+      },
+    },
     {
       provide: ALERTAS_REPOSITORY,
       useValue: {
@@ -60,10 +65,16 @@ export function provideMockData(): Provider[] {
     },
     {
       provide: BECAS_REPOSITORY,
-      useValue: { listar: async () => [], porEstudiante: async () => [] },
+      useValue: {
+        listar: async () => [],
+        porEstudiante: async () => [],
+        crear: async () => {
+          throw new Error('pendiente');
+        },
+      },
     },
     { provide: ROSTROS_REPOSITORY, useValue: { porEstudiante: async () => [] } },
     { provide: FACIAL_REPOSITORY, useClass: MockFacialRepository },
-    { provide: ASISTENCIA_REPOSITORY, useValue: { listar: async () => [] } },
+    { provide: ASISTENCIA_REPOSITORY, useClass: MockAsistenciaRepository },
   ];
 }

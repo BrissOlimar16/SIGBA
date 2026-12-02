@@ -1,23 +1,20 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Rol, UsuarioOut } from '@nucleo/dominio';
-import { AUTH_REPOSITORY } from './auth.repository';
+import { AUTH_ENABLED, AUTH_REPOSITORY } from './auth.repository';
 import { decodeJwt, isExpired } from './jwt';
 import { TokenStorage } from './token-storage';
 
 /**
- * Scaffolding de autenticación. **Deshabilitado** por defecto (`enabled=false`)
- * para esta fase de mejora de frontend. En la fase posterior se activa
- * `provideAuth(useHttpAuthRepository)`, se engancha `authInterceptor` y
- * `authGuard`. Roles backend: `superadmin`, `admin`, `cafeteria`. No hay
- * `/api/auth/me`; `rol` se lee del JWT `rol`, `sub` = id usuario.
+ * Autenticación contra `POST /api/auth/*` cuando `provideAuth({ http: true })`.
+ * Por defecto usa el repositorio mock y queda deshabilitada para tests.
+ * No hay `/api/auth/me`; `rol` se lee del JWT `rol`, `sub` = id usuario.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly repo = inject(AUTH_REPOSITORY, { optional: true });
   private readonly storage = inject(TokenStorage);
 
-  /** Cambiar a `true` en la fase de integración. */
-  readonly enabled = signal(false);
+  readonly enabled = signal(inject(AUTH_ENABLED, { optional: true }) ?? false);
 
   readonly tokens = this.storage.tokens;
   readonly accessToken = computed(() => this.storage.tokens()?.access_token ?? null);
@@ -42,7 +39,6 @@ export class AuthService {
   readonly puedeAdministrar = computed(() => this.rol() === 'superadmin' || this.rol() === 'admin');
 
   async login(username: string, password: string): Promise<void> {
-    // Offline: NO exige `enabled`; `authGuard` sigue condicional. `AUTH_REPOSITORY`.
     if (!this.repo) throw new Error('Sesión no disponible');
     const tokens = await this.repo.login({ username, password });
     this.storage.set(tokens);
@@ -69,5 +65,9 @@ export class AuthService {
     } finally {
       this.storage.clear();
     }
+  }
+
+  limpiarSesion(): void {
+    this.storage.clear();
   }
 }

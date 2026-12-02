@@ -1,5 +1,16 @@
-import { FaltaOut, PermisoOut, Cafeteria, TipoServicioOut, Periodo } from '@nucleo/dominio';
 import {
+  Asistencia,
+  FaltaOut,
+  PermisoOut,
+  Cafeteria,
+  TipoServicioOut,
+  Periodo,
+  PeriodoCafeteria,
+  RegistroAsistencia,
+  RegistroAsistenciaContingencia,
+} from '@nucleo/dominio';
+import {
+  AsistenciaRepository,
   FaltasRepository,
   PermisosRepository,
   CafeteriasRepository,
@@ -58,5 +69,42 @@ export class MockPeriodosRepository implements PeriodosRepository {
   async periodoActivo(): Promise<Periodo | null> {
     await tick();
     return null;
+  }
+  async cafeterias(): Promise<PeriodoCafeteria[]> {
+    await tick();
+    return [];
+  }
+}
+
+export class MockAsistenciaRepository implements AsistenciaRepository {
+  private seq = 500;
+
+  async listar(): Promise<Asistencia[]> {
+    await tick();
+    return [];
+  }
+
+  async registrar(datos: RegistroAsistencia): Promise<Asistencia> {
+    await tick();
+    return this.resultado(datos);
+  }
+
+  async contingencia(datos: RegistroAsistenciaContingencia): Promise<Asistencia> {
+    await tick();
+    return { ...this.resultado(datos), origen: 'contingencia', motivo: datos.motivo };
+  }
+
+  private resultado(datos: RegistroAsistencia): Asistencia {
+    return {
+      id: ++this.seq,
+      beca_id: 0,
+      cafeteria_id: 0,
+      tipo_servicio_id: datos.tipo_servicio_id,
+      fecha: new Date().toISOString().slice(0, 10),
+      fecha_hora: new Date().toISOString(),
+      metodo_identificacion: datos.metodo,
+      origen: 'normal',
+      motivo: datos.motivo ?? null,
+    };
   }
 }
