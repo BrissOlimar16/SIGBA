@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Beca, BecaCreate, EstatusBeca } from '@nucleo/dominio';
+import { Beca, BecaCreate, EstatusBeca, FiltroBecas } from '@nucleo/dominio';
 import { aApiError } from '@nucleo/datos/api-error';
 import { BecasRepository } from './becas.repository';
 
@@ -11,9 +11,13 @@ export class HttpBecasRepository implements BecasRepository {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/becas`;
 
-  async listar(estatus?: EstatusBeca): Promise<Beca[]> {
+  async listar(filtros: FiltroBecas | EstatusBeca = {}): Promise<Beca[]> {
+    const opciones: FiltroBecas = typeof filtros === 'string' ? { estatus: filtros } : filtros;
     let p = new HttpParams();
-    if (estatus) p = p.set('estatus', estatus);
+    if (opciones.periodo_id !== undefined) p = p.set('periodo_id', String(opciones.periodo_id));
+    if (opciones.cafeteria_id !== undefined)
+      p = p.set('cafeteria_id', String(opciones.cafeteria_id));
+    if (opciones.estatus) p = p.set('estatus', opciones.estatus);
     return this.req(this.http.get<Beca[]>(this.base, { params: p }));
   }
 

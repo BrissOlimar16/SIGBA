@@ -10,7 +10,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '@nucleo/auth';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { EstadoTerminal, NombreIcono } from '@nucleo/modelos';
@@ -21,16 +22,20 @@ import { SonidosService } from '@nucleo/audio/sonidos.service';
 import { esEnter, normalizarCodigo } from '@nucleo/teclado/codigo';
 import {
   ApiError,
+  Cafeteria,
   CredencialResuelta,
   MetodoIdentificacion,
   ResultadoVerificacion,
 } from '@nucleo/dominio';
 import {
   ASISTENCIA_REPOSITORY,
+  CAFETERIAS_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
   FACIAL_REPOSITORY,
+  TIPOS_SERVICIO_REPOSITORY,
 } from '@nucleo/repositorios';
 import { dataUrlABlob } from '@nucleo/multipart';
+import { COMIDA, DESAYUNO, Turno, detectarTurno } from '@nucleo/terminal/turno';
 
 type ClaveEstado = EstadoTerminal['clave'];
 type EstadoFacial =
@@ -62,6 +67,12 @@ function detallePorError(error: unknown): string {
   return error instanceof Error ? error.message : MENSAJES.facial.error;
 }
 
+/** `409` de asistencia ya registrada para la beca, fecha y turno. */
+function esDuplicado(error: ApiError): boolean {
+  const texto = JSON.stringify(error.estructurado ?? error.detail).toLowerCase();
+  return texto.includes('duplicad');
+}
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-terminal-pagina',
@@ -86,10 +97,39 @@ export class TerminalPagina {
   protected readonly requiereValidacionFacial = input(true);
   protected readonly permitirContingencia = input(true);
   protected readonly umbralLatenciaMs = input(2000);
-  protected readonly tipoServicioId = input(1);
+  /** Turno inicial. Si no se indica se detecta por la hora local. */
+  protected readonly tipoServicioId = input<Turno | null>(null);
 
+  protected readonly turno = signal<Turno>(detectarTurno());
+  private readonly idsServicio = signal<Record<Turno, number>>({ 1: DESAYUNO, 2: COMIDA });
+  protected readonly cafeterias = signal<Cafeteria[]>([]);
+  protected readonly cafeteriaId = signal<number | null>(null);
+  protected readonly nombreTurno = computed(() =>
+    this.turno() === DESAYUNO ? MENSAJES.terminal.desayuno : MENSAJES.terminal.comida,
+  );
+  protected readonly cafeteriaActual = computed<Cafeteria | null>(
+    () => this.cafeterias().find((c) => c.id === this.cafeteriaId()) ?? null,
+  );
+  protected readonly nombreCafeteria = computed(() => {
+    if (this.esCafeteria()) {
+      return this.credencial()?.cafeteria_nombre ?? MENSAJES.terminal.cafeteriaPendiente;
+    }
+    return (
+      this.cafeteriaActual()?.nombre ??
+      this.credencial()?.cafeteria_nombre ??
+      this.cafeterias()[0]?.nombre ??
+      MENSAJES.terminal.cafeteriaPendiente
+    );
+  });
+  protected readonly tituloAviso = computed(
+    () => `${MENSAJES.terminal.avisoRecibido} ${this.nombreTurno().toLowerCase()} de hoy`,
+  );
+
+  protected readonly auth = inject(AuthService);
   protected readonly camara = inject(CamaraService);
   protected readonly sonidos = inject(SonidosService);
+  /** El operador de cafetería no elige turno ni cafetería: los toma de la cuenta. */
+  protected readonly esCafeteria = computed(() => this.auth.rol() === 'cafeteria');
   protected readonly textoCamara = computed(() => TEXTO_CAMARA[this.camara.estado()]);
   protected readonly camaraActiva = computed(() => this.camara.estado() === 'activa');
   protected readonly requiereReanudar = computed(() => {
@@ -170,8 +210,15 @@ export class TerminalPagina {
     'sin-conexion': MENSAJES.terminal.sinConexionBoton,
   };
 
-  protected readonly resultado = computed(() => this.estados[this.estado()]);
-  protected readonly detalle = computed(() => this.detalleResolucion() ?? this.resultado().detalle);
+  protected readonly resultado = computed(() => {
+    const base = this.estados[this.estado()];
+    return base.clave === 'aviso' ? { ...base, titulo: this.tituloAviso() } : base;
+  });
+  protected readonly detalle = computed(() => {
+    if (this.detalleResolucion()) return this.detalleResolucion();
+    if (this.estado() === 'aviso') return `${this.nombreCafeteria()} · ${this.nombreTurno()}`;
+    return this.resultado().detalle;
+  });
   protected readonly etiquetaEstado = computed(
     () => `${MENSAJES.terminal.estado}: ${this.etiquetas[this.estado()]}`,
   );
@@ -188,15 +235,24 @@ export class TerminalPagina {
   );
   protected readonly esEspera = computed(() => this.estado() === 'espera');
 
+  private readonly router = inject(Router);
   private readonly estudiantes = inject(ESTUDIANTES_REPOSITORY);
   private readonly asistencia = inject(ASISTENCIA_REPOSITORY);
   private readonly facial = inject(FACIAL_REPOSITORY);
+  private readonly cafeteriasRepo = inject(CAFETERIAS_REPOSITORY);
+  private readonly tiposServicioRepo = inject(TIPOS_SERVICIO_REPOSITORY);
   private readonly entradaCodigo = viewChild<ElementRef<HTMLInputElement>>('entradaCodigo');
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly destroyRef = inject(DestroyRef);
   private destruido = false;
 
   constructor() {
+    effect(() => {
+      const tipo = this.tipoServicioId();
+      if (tipo !== null) this.turno.set(tipo);
+    });
+    void this.cargarCafeterias();
+    void this.cargarTiposServicio();
     effect(() => {
       const entrada = this.entradaCodigo();
       if (this.esEspera() && entrada) {
@@ -226,7 +282,11 @@ export class TerminalPagina {
     this.estadoFacial.set('omitido');
     try {
       const resuelta = await this.estudiantes.resolverCredencial(valor);
-      if (!this.destruido) this.credencial.set(resuelta);
+      if (!this.destruido) {
+        if (!this.esCafeteria() && resuelta.cafeteria_id !== null)
+          this.cafeteriaId.set(resuelta.cafeteria_id);
+        this.credencial.set(resuelta);
+      }
     } catch (e) {
       if (!this.destruido) {
         this.estadoFacial.set('error');
@@ -255,6 +315,15 @@ export class TerminalPagina {
     this.motivo.set((evento.target as HTMLTextAreaElement).value);
   }
 
+  protected seleccionarTurno(turno: Turno): void {
+    this.turno.set(turno);
+  }
+
+  protected cambiarCafeteria(evento: Event): void {
+    const valor = Number((evento.target as HTMLSelectElement).value);
+    this.cafeteriaId.set(Number.isFinite(valor) ? valor : null);
+  }
+
   protected cancelar(): void {
     this.credencial.set(null);
     this.contingencia.set(false);
@@ -281,7 +350,8 @@ export class TerminalPagina {
 
       await this.asistencia.registrar({
         estudiante_id: resuelta.estudiante_id,
-        tipo_servicio_id: this.tipoServicioId(),
+        tipo_servicio_id: this.idServicio(),
+        cafeteria_id: this.cafeteriaParaEnvio(),
         metodo: verificacion.metodo,
         imagen: verificacion.fotograma ? dataUrlABlob(verificacion.fotograma) : null,
         codigo_lector: resuelta.codigo_lector,
@@ -289,13 +359,20 @@ export class TerminalPagina {
       if (!this.destruido)
         this.finalizar(
           'aprobado',
-          `${resuelta.nombre_completo} · ${MENSAJES.terminal.registroConfirmado}`,
+          `${resuelta.nombre_completo} · ${
+            this.turno() === DESAYUNO
+              ? MENSAJES.terminal.desayunoRegistrado
+              : MENSAJES.terminal.comidaRegistrada
+          }`,
         );
     } catch (e) {
       if (!this.destruido) {
         this.estadoFacial.set('error');
         if (e instanceof ApiError && e.status === 409) {
-          this.finalizar('aviso', detallePorError(e));
+          this.finalizar(
+            'aviso',
+            esDuplicado(e) ? MENSAJES.terminal.asistenciaDuplicada : e.detail,
+          );
         } else {
           this.errorResolucion.set(detallePorError(e));
         }
@@ -319,7 +396,8 @@ export class TerminalPagina {
     try {
       await this.asistencia.contingencia({
         estudiante_id: resuelta.estudiante_id,
-        tipo_servicio_id: this.tipoServicioId(),
+        tipo_servicio_id: this.idServicio(),
+        cafeteria_id: this.cafeteriaParaEnvio(),
         metodo: 'credencial',
         codigo_lector: resuelta.codigo_lector,
         motivo,
@@ -359,6 +437,48 @@ export class TerminalPagina {
 
   protected async reanudarCamara(): Promise<void> {
     await this.camara.reanudar(this.video()?.nativeElement);
+  }
+
+  private idServicio(): number {
+    return this.idsServicio()[this.turno()];
+  }
+
+  private async cargarTiposServicio(): Promise<void> {
+    try {
+      const tipos = await this.tiposServicioRepo.listar();
+      if (this.destruido) return;
+      const desayuno = tipos.find((t) => t.nombre === 'desayuno')?.id ?? DESAYUNO;
+      const comida = tipos.find((t) => t.nombre === 'comida')?.id ?? COMIDA;
+      this.idsServicio.set({ 1: desayuno, 2: comida });
+    } catch {
+      // Se conservan los ids semánticos si el catálogo no está disponible.
+    }
+  }
+
+  private async cargarCafeterias(): Promise<void> {
+    try {
+      const cafeterias = await this.cafeteriasRepo.listar(true);
+      if (this.destruido) return;
+      this.cafeterias.set(cafeterias);
+      if (!this.esCafeteria() && cafeterias.length > 0 && this.cafeteriaId() === null)
+        this.cafeteriaId.set(cafeterias[0].id);
+    } catch {
+      // La cafetería de la credencial se usa como respaldo si el catálogo falla.
+    }
+  }
+
+  /** La cuenta de cafetería no envía `cafeteria_id`: el backend usa la asignada. */
+  private cafeteriaParaEnvio(): number | undefined {
+    return this.esCafeteria() ? undefined : (this.cafeteriaId() ?? undefined);
+  }
+
+  protected async cerrarSesion(): Promise<void> {
+    try {
+      await this.auth.logout();
+    } catch {
+      // La sesión local ya se limpió; no se bloquea la salida si falla la API.
+    }
+    await this.router.navigate(['/login']);
   }
 
   private async verificar(resuelta: CredencialResuelta): Promise<ResultadoValidacion> {
@@ -406,7 +526,7 @@ export class TerminalPagina {
     }
     if (resultado === 'duplicado') {
       this.estadoFacial.set('validado');
-      this.finalizar('aviso', MENSAJES.terminal.avisoMensaje);
+      this.finalizar('aviso', MENSAJES.terminal.asistenciaDuplicada);
       return { ...sinCamara, ofrecerContingencia: false };
     }
     this.estadoFacial.set('fallido');

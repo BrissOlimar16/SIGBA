@@ -1,9 +1,9 @@
 import { InjectionToken } from '@angular/core';
-import { Beca, BecaCreate, EstatusBeca } from '@nucleo/dominio';
+import { Beca, BecaCreate, EstatusBeca, FiltroBecas } from '@nucleo/dominio';
 
 /** `GET/POST /api/becas`. */
 export interface BecasRepository {
-  listar(estatus?: EstatusBeca): Promise<Beca[]>;
+  listar(filtros?: FiltroBecas | EstatusBeca): Promise<Beca[]>;
   porEstudiante(estudianteId: number): Promise<Beca[]>;
   crear(datos: BecaCreate): Promise<Beca>;
 }

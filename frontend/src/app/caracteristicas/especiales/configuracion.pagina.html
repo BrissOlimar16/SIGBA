@@ -9,48 +9,72 @@
     >
   </div>
 
+  <p class="rounded-lg bg-info-tinte p-3 text-sm font-semibold text-info-texto" role="status">
+    {{ MENSAJES.pendienteBackend }} Falta el endpoint para persistir los horarios por cafetería.
+  </p>
+
   <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
     <app-panel
       [titulo]="MENSAJES.configuracion.horarios"
       [subtitulo]="MENSAJES.configuracion.parametros"
     >
-      <div class="grid grid-cols-2 gap-4 p-5">
-        <label class="text-sm font-semibold text-texto">
-          {{ MENSAJES.configuracion.inicioDesayuno }}
-          <input
-            type="time"
-            class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
-            [value]="inicioDesayuno()"
-            (input)="inicioDesayuno.set($any($event.target).value)"
-          />
+      <div class="space-y-4 p-5">
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.configuracion.cafeteria }}
+          <select
+            class="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal text-texto outline-none focus:border-primario"
+            [value]="cafeteriaId() ?? ''"
+            (change)="cambiarCafeteria($event)"
+            data-prueba="selector-cafeteria-config"
+          >
+            @for (cafeteria of cafeterias(); track cafeteria.id) {
+              <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
+            }
+          </select>
+          @if (errorCafeterias()) {
+            <span class="text-xs font-normal text-error-texto" role="alert">{{
+              errorCafeterias()
+            }}</span>
+          }
         </label>
-        <label class="text-sm font-semibold text-texto">
-          {{ MENSAJES.configuracion.finDesayuno }}
-          <input
-            type="time"
-            class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
-            [value]="finDesayuno()"
-            (input)="finDesayuno.set($any($event.target).value)"
-          />
-        </label>
-        <label class="text-sm font-semibold text-texto">
-          {{ MENSAJES.configuracion.inicioComida }}
-          <input
-            type="time"
-            class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
-            [value]="inicioComida()"
-            (input)="inicioComida.set($any($event.target).value)"
-          />
-        </label>
-        <label class="text-sm font-semibold text-texto">
-          {{ MENSAJES.configuracion.finComida }}
-          <input
-            type="time"
-            class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
-            [value]="finComida()"
-            (input)="finComida.set($any($event.target).value)"
-          />
-        </label>
+        <div class="grid grid-cols-2 gap-4">
+          <label class="text-sm font-semibold text-texto">
+            {{ MENSAJES.configuracion.inicioDesayuno }}
+            <input
+              type="time"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
+              [value]="inicioDesayuno()"
+              (input)="inicioDesayuno.set($any($event.target).value)"
+            />
+          </label>
+          <label class="text-sm font-semibold text-texto">
+            {{ MENSAJES.configuracion.finDesayuno }}
+            <input
+              type="time"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
+              [value]="finDesayuno()"
+              (input)="finDesayuno.set($any($event.target).value)"
+            />
+          </label>
+          <label class="text-sm font-semibold text-texto">
+            {{ MENSAJES.configuracion.inicioComida }}
+            <input
+              type="time"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
+              [value]="inicioComida()"
+              (input)="inicioComida.set($any($event.target).value)"
+            />
+          </label>
+          <label class="text-sm font-semibold text-texto">
+            {{ MENSAJES.configuracion.finComida }}
+            <input
+              type="time"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal"
+              [value]="finComida()"
+              (input)="finComida.set($any($event.target).value)"
+            />
+          </label>
+        </div>
       </div>
     </app-panel>
 
@@ -140,9 +164,9 @@
       <div class="space-y-3 p-5 text-sm text-texto-suave">
         <p>110742 · {{ MENSAJES.universidad }}</p>
         <p>{{ appVersion }}</p>
-        @if (guardado()) {
-          <p class="rounded-lg bg-exito-tinte p-3 font-semibold text-exito-texto" role="status">
-            {{ MENSAJES.configuracion.guardado }}
+        @if (pendiente()) {
+          <p class="rounded-lg bg-info-tinte p-3 font-semibold text-info-texto" role="status">
+            {{ MENSAJES.pendienteBackend }}
           </p>
         }
       </div>

@@ -11,9 +11,10 @@ import {
 } from './permisos';
 
 describe('permisos', () => {
-  it('cafetería no tiene rutas de /admin y empieza en la terminal', () => {
-    expect(rutasPermitidas('cafeteria')).toEqual([]);
+  it('cafetería solo opera la terminal y empieza en ella', () => {
+    expect(rutasPermitidas('cafeteria')).toEqual(['/terminal']);
     expect(rutaInicialParaRol('cafeteria')).toBe('/terminal');
+    expect(puedeAcceder('cafeteria', '/terminal')).toBe(true);
     expect(puedeAcceder('cafeteria', '/admin/inicio')).toBe(false);
     expect(puedeAcceder('cafeteria', '/admin/alumnos/123')).toBe(false);
   });
@@ -61,7 +62,10 @@ describe('permisos', () => {
     expect(navegacionVisible('cafeteria', true)).toEqual([]);
     const admin = navegacionVisible('admin', true).map((enlace) => enlace.etiqueta);
     expect(admin).toContain(MENSAJES.navegacion[1]);
-    expect(admin).not.toContain(MENSAJES.navegacion[10]);
+    expect(admin).toContain(MENSAJES.navegacion[2]);
+    expect(admin).not.toContain(MENSAJES.navegacion[11]);
+    expect(admin).not.toContain(MENSAJES.navegacion[12]);
+    expect(admin).not.toContain(MENSAJES.navegacion[13]);
     expect(navegacionVisible(null, true)).toEqual([]);
   });
 });

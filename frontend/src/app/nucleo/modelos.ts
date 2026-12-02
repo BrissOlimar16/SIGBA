@@ -65,6 +65,7 @@ export interface EnlaceNavegacion {
 export interface AlumnoVista {
   id: number;
   matricula: string;
+  codigoLector: string | null;
   nombre: string;
   iniciales: string;
   carrera: string;

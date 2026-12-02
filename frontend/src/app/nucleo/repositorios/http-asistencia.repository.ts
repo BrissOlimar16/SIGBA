@@ -32,6 +32,7 @@ export class HttpAsistenciaRepository implements AsistenciaRepository {
     const form = new FormData();
     form.append('estudiante_id', String(datos.estudiante_id));
     form.append('tipo_servicio_id', String(datos.tipo_servicio_id));
+    if (datos.cafeteria_id !== undefined) form.append('cafeteria_id', String(datos.cafeteria_id));
     form.append('metodo', datos.metodo);
     if (datos.codigo_lector) form.append('codigo_lector', datos.codigo_lector);
     if (datos.matricula_manual) form.append('matricula_manual', datos.matricula_manual);

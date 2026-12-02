@@ -102,9 +102,20 @@ def test_registrar_por_credencial(client, db, superadmin, contexto):
     assert data["similitud"] is None
     assert data["liveness_score"] is None
 
-    registro = db.query(modelos.Asistencia).one()
+    registro = (
+        db.query(modelos.Asistencia)
+        .filter(modelos.Asistencia.beca_id == contexto.beca.id)
+        .one()
+    )
     assert registro.fecha == date.today()
-    auditoria = db.query(modelos.Auditoria).filter(modelos.Auditoria.accion == "registro_asistencia").one()
+    auditoria = (
+        db.query(modelos.Auditoria)
+        .filter(
+            modelos.Auditoria.accion == "registro_asistencia",
+            modelos.Auditoria.entidad_id == registro.id,
+        )
+        .one()
+    )
     assert auditoria.detalle["metodo"] == "credencial"
 
 
@@ -144,7 +155,11 @@ def test_registrar_por_rostro(client, db, superadmin, contexto, monkeypatch):
     assert data["similitud"] == 0.88
     assert data["liveness_score"] == 0.35
 
-    intento = db.query(modelos.IntentoVerificacion).one()
+    intento = (
+        db.query(modelos.IntentoVerificacion)
+        .filter(modelos.IntentoVerificacion.estudiante_id == contexto.estudiante.id)
+        .one()
+    )
     assert intento.cafeteria_id == contexto.cafeteria.id
     assert intento.resultado == ResultadoVerificacion.exitoso
 
@@ -164,7 +179,12 @@ def test_registrar_por_rostro_sin_consentimiento(client, db, superadmin, context
         files={"imagen": ("f.jpg", b"contenido", "image/jpeg")},
     )
     assert respuesta.status_code == 403
-    assert db.query(modelos.Asistencia).count() == 0
+    assert (
+        db.query(modelos.Asistencia)
+        .filter(modelos.Asistencia.beca_id == contexto.beca.id)
+        .count()
+        == 0
+    )
 
 
 def test_contingencia_sin_biometria(client, superadmin, contexto):
@@ -196,7 +216,12 @@ def test_asistencia_duplicada_devuelve_409(client, db, superadmin, contexto):
     assert primera.status_code == 201, primera.text
     segunda = client.post("/api/asistencia/registrar", headers=headers, data=datos)
     assert segunda.status_code == 409
-    assert db.query(modelos.Asistencia).count() == 1
+    assert (
+        db.query(modelos.Asistencia)
+        .filter(modelos.Asistencia.beca_id == contexto.beca.id)
+        .count()
+        == 1
+    )
 
 
 def test_listar_asistencia_con_filtros(client, superadmin, contexto):

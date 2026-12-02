@@ -19,8 +19,10 @@ import { MockEstudiantesRepository } from './mocks/mock-estudiantes.repository';
 import { MockFacialRepository } from './mocks/mock-facial.repository';
 import {
   MockAsistenciaRepository,
+  MockBecasRepository,
   MockCafeteriasRepository,
   MockFaltasRepository,
+  MockListaEsperaRepository,
   MockPeriodosRepository,
   MockPermisosRepository,
   MockTiposServicioRepository,
@@ -35,15 +37,8 @@ export function provideMockData(): Provider[] {
     { provide: CAFETERIAS_REPOSITORY, useClass: MockCafeteriasRepository },
     { provide: TIPOS_SERVICIO_REPOSITORY, useClass: MockTiposServicioRepository },
     { provide: PERIODOS_REPOSITORY, useClass: MockPeriodosRepository },
-    {
-      provide: LISTA_ESPERA_REPOSITORY,
-      useValue: {
-        listar: async () => [],
-        crear: async () => {
-          throw new Error('pendiente');
-        },
-      },
-    },
+    { provide: LISTA_ESPERA_REPOSITORY, useClass: MockListaEsperaRepository },
+    { provide: BECAS_REPOSITORY, useClass: MockBecasRepository },
     {
       provide: ALERTAS_REPOSITORY,
       useValue: {
@@ -59,16 +54,6 @@ export function provideMockData(): Provider[] {
       useValue: {
         listar: async () => [],
         obtener: async () => {
-          throw new Error('pendiente');
-        },
-      },
-    },
-    {
-      provide: BECAS_REPOSITORY,
-      useValue: {
-        listar: async () => [],
-        porEstudiante: async () => [],
-        crear: async () => {
           throw new Error('pendiente');
         },
       },

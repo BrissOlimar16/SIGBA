@@ -11,6 +11,7 @@ import {
   HttpAsistenciaRepository,
   HttpEstudiantesRepository,
   HttpFacialRepository,
+  HttpRostrosRepository,
   ROSTROS_REPOSITORY,
   USUARIOS_REPOSITORY,
 } from '@nucleo/repositorios';
@@ -35,9 +36,12 @@ describe('provideApiData', () => {
     expect(TestBed.inject(ESTUDIANTES_REPOSITORY)).toBeInstanceOf(HttpEstudiantesRepository);
     expect(TestBed.inject(ASISTENCIA_REPOSITORY)).toBeInstanceOf(HttpAsistenciaRepository);
     expect(TestBed.inject(FACIAL_REPOSITORY)).toBeInstanceOf(HttpFacialRepository);
+    expect(TestBed.inject(ROSTROS_REPOSITORY)).toBeInstanceOf(HttpRostrosRepository);
     await expect(TestBed.inject(ALERTAS_REPOSITORY).listar()).resolves.toEqual([]);
     await expect(TestBed.inject(AUDITORIA_REPOSITORY).listar()).resolves.toEqual([]);
-    await expect(TestBed.inject(ROSTROS_REPOSITORY).porEstudiante(1)).resolves.toEqual([]);
+    const rostros = TestBed.inject(ROSTROS_REPOSITORY).porEstudiante(1);
+    http.expectOne('/api/facial/rostros/1').flush([]);
+    await expect(rostros).resolves.toEqual([]);
     await expect(TestBed.inject(USUARIOS_REPOSITORY).listar()).resolves.toEqual([]);
   });
 

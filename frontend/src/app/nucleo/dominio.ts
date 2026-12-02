@@ -97,12 +97,27 @@ export interface EstudianteExternoOut {
   nombres: string;
   licenciatura_codigo: string | null;
   tipo_persona: string;
+  rfid?: string | null;
   carrera_nombre?: string | null;
   periodo_codigo?: string | null;
 }
 
+export interface RegistroEstudianteCreate extends EstudianteCreate {
+  periodo_id: number;
+  cafeteria_id: number;
+  verificado_externo?: boolean;
+}
+
+export interface RegistroEstudianteOut {
+  estudiante: EstudianteOut;
+  beca: Beca | null;
+  lista_espera_id: number | null;
+  mensaje: string;
+}
+
 export interface FiltroEstudiantes {
   matricula?: string;
+  nombres?: string;
   codigo_lector?: string;
   activo?: boolean;
 }
@@ -202,6 +217,13 @@ export interface BecaCreate {
   estatus?: EstatusBeca;
 }
 
+/** Filtros de `GET /api/becas`. */
+export interface FiltroBecas {
+  periodo_id?: number;
+  cafeteria_id?: number;
+  estatus?: EstatusBeca;
+}
+
 // ---------- Faltas ----------
 export interface FaltaOut {
   id: number;
@@ -262,6 +284,11 @@ export interface ListaEsperaCreate {
   posicion?: number;
 }
 
+export interface ListaEsperaUpdate {
+  posicion?: number;
+  estatus?: EstatusLista;
+}
+
 // ---------- Alertas ----------
 export type TipoAlerta = 'riesgo' | 'baja';
 export type EstatusAlerta = 'pendiente' | 'atendida';
@@ -315,6 +342,7 @@ export interface Asistencia {
 export interface RegistroAsistencia {
   estudiante_id: number;
   tipo_servicio_id: number;
+  cafeteria_id?: number;
   metodo: MetodoIdentificacion;
   imagen?: Blob | null;
   codigo_lector?: string;
@@ -327,12 +355,17 @@ export interface RegistroAsistenciaContingencia extends RegistroAsistencia {
 }
 
 // ---------- Errores API ----------
-/** Error uniforme de la capa de datos. Backend FastAPI usa `{ detail }`. */
+/**
+ * Error uniforme de la capa de datos. Backend FastAPI usa `{ detail }`.
+ * `detail` es siempre legible; `estructurado` conserva el objeto original
+ * (por ejemplo `{ mensaje: 'Cupo lleno', lista_espera_id: 12 }` en un 409).
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly detail: string,
     readonly body?: unknown,
+    readonly estructurado: unknown = null,
   ) {
     super(detail);
     this.name = 'ApiError';

@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { EstatusLista, ListaEspera, ListaEsperaCreate } from '@nucleo/dominio';
+import { EstatusLista, ListaEspera, ListaEsperaCreate, ListaEsperaUpdate } from '@nucleo/dominio';
 import { aApiError } from '@nucleo/datos/api-error';
 import { ListaEsperaRepository } from './lista-espera.repository';
 
@@ -20,6 +20,10 @@ export class HttpListaEsperaRepository implements ListaEsperaRepository {
 
   async crear(datos: ListaEsperaCreate): Promise<ListaEspera> {
     return this.req(this.http.post<ListaEspera>(this.base, datos));
+  }
+
+  async actualizar(id: number, datos: ListaEsperaUpdate): Promise<ListaEspera> {
+    return this.req(this.http.patch<ListaEspera>(`${this.base}/${id}`, datos));
   }
 
   private async req<T>(o$: Observable<T>): Promise<T> {

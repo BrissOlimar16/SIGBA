@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { PaginaGenerica } from './pagina-generica';
 
 describe('PaginaGenerica', () => {
-  it('no inventa filas falsas; filas vacias', async () => {
+  it('no inventa filas falsas; muestra aviso de pendiente de backend', async () => {
     await TestBed.configureTestingModule({
       imports: [PaginaGenerica],
       providers: [
@@ -13,6 +13,6 @@ describe('PaginaGenerica', () => {
     const f = TestBed.createComponent(PaginaGenerica);
     f.detectChanges();
     const text = (f.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Pendiente de conectar con el backend');
+    expect(text).toContain('Pendiente de backend');
   });
 });

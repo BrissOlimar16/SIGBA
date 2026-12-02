@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.modelos import (
     EstatusBeca,
@@ -110,8 +110,15 @@ class EstudianteExternoOut(BaseModel):
     nombres: str
     licenciatura_codigo: str | None
     tipo_persona: str
+    rfid: str | None = None
     carrera_nombre: str | None = None
     periodo_codigo: str | None = None
+
+
+class RegistroEstudianteCreate(EstudianteCreate):
+    periodo_id: int
+    cafeteria_id: int
+    verificado_externo: bool = False
 
 
 class BecaCreate(BaseModel):
@@ -164,6 +171,13 @@ class BecaOut(BaseModel):
     fecha_activacion: datetime | None
     fecha_cancelacion: datetime | None
     motivo: str | None
+
+
+class RegistroEstudianteOut(BaseModel):
+    estudiante: EstudianteOut
+    beca: BecaOut | None
+    lista_espera_id: int | None
+    mensaje: str
 
 
 class ListaEsperaCreate(BaseModel):
@@ -231,6 +245,11 @@ class TipoServicioOut(BaseModel):
     nombre: NombreServicio
     hora_inicio: str
     hora_fin: str
+
+    @field_validator("hora_inicio", "hora_fin", mode="before")
+    @classmethod
+    def _formatear_hora(cls, valor: object) -> object:
+        return valor.strftime("%H:%M") if hasattr(valor, "strftime") else valor
 
 
 class BajaRequest(BaseModel):

@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
+  dataSource: 'api',
   apiBaseUrl: '/api',
   appName: 'SIGBA',
   appVersion: '1.0.0',

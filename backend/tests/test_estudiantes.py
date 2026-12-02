@@ -211,3 +211,295 @@ def test_listado_filtra_por_matricula_codigo_y_estado(client, superadmin):
     matriculas = [e["matricula"] for e in inactivos.json()]
     assert matricula2 in matriculas
     assert matricula1 not in matriculas
+
+# ---------- Registro con RFID / padrón universitario ----------
+
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from app.estudiantes import rutas as estudiantes_rutas
+from app.repositorio_universidad import UniversidadNoDisponible
+
+
+@pytest.fixture()
+def contexto_registro(db):
+    sufijo = uuid4().hex[:8]
+    cafeteria = modelos.Cafeteria(nombre=f"Cafetería registro {sufijo}")
+    periodo = modelos.Periodo(
+        nombre=f"Periodo registro {sufijo}",
+        fecha_inicio=date.today() - timedelta(days=1),
+        fecha_fin=date.today() + timedelta(days=30),
+        activo=True,
+    )
+    db.add_all([cafeteria, periodo])
+    db.flush()
+    relacion = modelos.PeriodoCafeteria(
+        periodo_id=periodo.id,
+        cafeteria_id=cafeteria.id,
+        cupo=10,
+    )
+    db.add(relacion)
+    db.flush()
+    return SimpleNamespace(cafeteria=cafeteria, periodo=periodo, relacion=relacion)
+
+
+def _cuerpo_registro(contexto, matricula, codigo=None, **extra):
+    datos = {
+        "matricula": matricula,
+        "nombres": "Registro",
+        "apellidos": "Manual",
+        "periodo_id": contexto.periodo.id,
+        "cafeteria_id": contexto.cafeteria.id,
+        "verificado_externo": False,
+    }
+    if codigo is not None:
+        datos["codigo_lector"] = codigo
+    datos.update(extra)
+    return datos
+
+
+def _externo(matricula, codigo):
+    return {
+        "matricula": matricula,
+        "nombres": "Alumno Padrón",
+        "licenciatura_codigo": "MSP09",
+        "tipo_persona": "alumno",
+        "rfid": codigo,
+        "carrera_nombre": "Maestría en Salud Pública",
+    }
+
+
+def test_registro_manual_crea_credencial_y_beca(client, superadmin, db, contexto_registro):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula, codigo),
+    )
+
+    assert respuesta.status_code == 201, respuesta.text
+    data = respuesta.json()
+    assert data["estudiante"]["matricula"] == matricula
+    assert data["estudiante"]["origen"] == "manual"
+    assert data["estudiante"]["verificado_externo"] is False
+    assert data["beca"] is not None
+    assert data["beca"]["estatus"] == "activa"
+    assert data["lista_espera_id"] is None
+
+    credencial = (
+        db.query(modelos.Credencial)
+        .filter(modelos.Credencial.estudiante_id == data["estudiante"]["id"])
+        .one()
+    )
+    assert credencial.codigo_lector == codigo
+    assert credencial.tipo == modelos.TipoCredencial.credencial
+    assert credencial.activa is True
+
+
+def test_registro_externo_verificado_usa_padron(
+    client, superadmin, db, contexto_registro, monkeypatch
+):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    monkeypatch.setattr(
+        estudiantes_rutas.universidad,
+        "listar_alumnos",
+        lambda **kwargs: [_externo(matricula, codigo)],
+    )
+
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(
+            contexto_registro,
+            matricula,
+            codigo,
+            verificado_externo=True,
+        ),
+    )
+
+    assert respuesta.status_code == 201, respuesta.text
+    data = respuesta.json()
+    assert data["estudiante"]["nombres"] == "Alumno Padrón"
+    assert data["estudiante"]["verificado_externo"] is True
+    assert data["estudiante"]["origen"] == "externo"
+    auditoria = (
+        db.query(modelos.Auditoria)
+        .filter(
+            modelos.Auditoria.entidad == "estudiantes",
+            modelos.Auditoria.entidad_id == data["estudiante"]["id"],
+            modelos.Auditoria.accion == "registro_rfid",
+        )
+        .one()
+    )
+    assert auditoria.detalle["verificado_externo"] is True
+
+
+def test_registro_externo_rfid_de_otra_matricula_no_sobrescribe(
+    client, superadmin, db, contexto_registro, monkeypatch
+):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    otra_matricula, _ = _unicos()
+    monkeypatch.setattr(
+        estudiantes_rutas.universidad,
+        "listar_alumnos",
+        lambda **kwargs: [_externo(otra_matricula, codigo)],
+    )
+
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(
+            contexto_registro,
+            matricula,
+            codigo,
+            verificado_externo=True,
+        ),
+    )
+
+    assert respuesta.status_code == 409
+    detalle = respuesta.json()["detail"]
+    assert detalle["matricula_padron"] == otra_matricula
+    assert (
+        db.query(modelos.Estudiante)
+        .filter(modelos.Estudiante.matricula == matricula)
+        .first()
+        is None
+    )
+
+
+def test_registro_rfid_duplicado_reporta_matricula_conflictiva(
+    client, superadmin, db, contexto_registro
+):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    existente = _crear_estudiante(client, headers, matricula, codigo)
+    otra_matricula, _ = _unicos()
+
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, otra_matricula, codigo),
+    )
+
+    assert respuesta.status_code == 409
+    detalle = respuesta.json()["detail"]
+    assert detalle["matricula"] == matricula
+    assert detalle["codigo_lector"] == codigo
+    assert db.get(modelos.Estudiante, existente).codigo_lector == codigo
+
+
+def test_registro_cupo_lleno_crea_lista_espera(client, superadmin, db, contexto_registro):
+    headers = _headers(client, superadmin.username)
+    contexto_registro.relacion.cupo = 0
+    db.flush()
+    matricula, codigo = _unicos()
+
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula, codigo),
+    )
+
+    assert respuesta.status_code == 201, respuesta.text
+    data = respuesta.json()
+    assert data["beca"] is None
+    assert isinstance(data["lista_espera_id"], int)
+    assert "lista de espera" in data["mensaje"].lower()
+    assert db.get(modelos.Estudiante, data["estudiante"]["id"]) is not None
+
+
+def test_registro_sin_padron_disponible_devuelve_503(
+    client, superadmin, db, contexto_registro, monkeypatch
+):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+
+    def no_disponible(**kwargs):
+        raise UniversidadNoDisponible("sin snapshot")
+
+    monkeypatch.setattr(estudiantes_rutas.universidad, "listar_alumnos", no_disponible)
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(
+            contexto_registro,
+            matricula,
+            codigo,
+            verificado_externo=True,
+        ),
+    )
+
+    assert respuesta.status_code == 503
+
+
+def test_baja_desactiva_credencial_y_limpia_codigo(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, codigo)
+
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja con credencial"},
+    )
+
+    assert baja.status_code == 200, baja.text
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    credencial = (
+        db.query(modelos.Credencial)
+        .filter(modelos.Credencial.estudiante_id == estudiante_id)
+        .one()
+    )
+    assert estudiante.activo is False
+    assert estudiante.codigo_lector is None
+    assert credencial.activa is False
+    assert credencial.desactivada_en is not None
+
+
+def test_importar_rechaza_t1(client, superadmin, monkeypatch):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    monkeypatch.setattr(
+        estudiantes_rutas.universidad,
+        "buscar_alumno_exacto",
+        lambda valor: {**_externo(valor, codigo), "tipo_persona": "T1"},
+    )
+
+    respuesta = client.post(
+        "/api/estudiantes/importar",
+        headers=headers,
+        params={"matricula": matricula},
+    )
+
+    assert respuesta.status_code == 400
+
+
+def test_externos_devuelve_503_si_padron_no_disponible(client, superadmin, monkeypatch):
+    headers = _headers(client, superadmin.username)
+
+    def no_disponible(**kwargs):
+        raise UniversidadNoDisponible("sin snapshot")
+
+    monkeypatch.setattr(estudiantes_rutas.universidad, "listar_alumnos", no_disponible)
+    respuesta = client.get("/api/estudiantes/externos", headers=headers)
+
+    assert respuesta.status_code == 503
+
+
+def test_tipos_servicio_expone_horas_para_terminal(client, superadmin):
+    headers = _headers(client, superadmin.username)
+    respuesta = client.get("/api/tipos-servicio", headers=headers)
+
+    assert respuesta.status_code == 200, respuesta.text
+    tipos = respuesta.json()
+    assert len(tipos) >= 1
+    for tipo in tipos:
+        assert tipo["nombre"] in {"desayuno", "comida"}
+        assert len(tipo["hora_inicio"]) == 5
+        assert len(tipo["hora_fin"]) == 5

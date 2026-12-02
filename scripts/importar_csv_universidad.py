@@ -17,6 +17,7 @@ from sqlalchemy import (
     delete,
     func,
     or_,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -49,6 +50,7 @@ class UniAlumno(BaseUniversidad):
     tipo_persona: Mapped[str] = mapped_column(
         String(20), nullable=False, default="alumno"
     )
+    rfid: Mapped[str | None] = mapped_column(String(10), index=True)
 
 
 class UniPeriodo(BaseUniversidad):
@@ -102,6 +104,7 @@ class UniImportacion(BaseUniversidad):
 
 
 CSV_DIR = Path(settings.university_csv_dir)
+RUTA_MIGRACION_RFID = Path(__file__).resolve().parent / "sql" / "universidad_rfid.sql"
 
 ARCHIVOS = {
     "alumnos.csv": (
@@ -153,6 +156,16 @@ def limpiar(valor: str | None) -> str | None:
     if texto.upper() in {"", "NULL", "NONE"}:
         return None
     return texto
+
+
+def normalizar_rfid(valor: str | None) -> str | None:
+    """Normaliza el RFID del CSV al código de 10 dígitos del lector."""
+    texto = limpiar(valor)
+    if texto is None or not texto.isdigit() or texto == "0":
+        return None
+    if len(texto) > 10:
+        return None
+    return texto.zfill(10)
 
 
 def sha256_archivo(ruta: Path) -> str:
@@ -250,6 +263,9 @@ def preparar_alumnos(
 ) -> list[dict[str, Any]]:
     resultado: list[dict[str, Any]] = []
     vistos: set[str] = set()
+    rfid_vistos: dict[str, str] = {}
+    rfid_duplicados: set[str] = set()
+    rfid_invalidos = 0
     omitidas = 0
 
     for fila in filas:
@@ -260,6 +276,16 @@ def preparar_alumnos(
 
         vistos.add(matricula)
         codigo = limpiar(fila["licenciatura"])
+        rfid = normalizar_rfid(fila["rfid"])
+
+        if rfid is None and limpiar(fila["rfid"]) is not None:
+            rfid_invalidos += 1
+        if rfid is not None:
+            anterior = rfid_vistos.get(rfid)
+            if anterior is not None and anterior != matricula:
+                rfid_duplicados.add(rfid)
+            else:
+                rfid_vistos[rfid] = matricula
 
         resultado.append(
             {
@@ -267,11 +293,20 @@ def preparar_alumnos(
                 "nombres": limpiar(fila["nombres"]),
                 "licenciatura_codigo": codigo,
                 "tipo_persona": tipo_persona(codigo),
+                "rfid": rfid,
             }
         )
 
     if omitidas:
         notas.append(f"alumnos.csv: {omitidas} filas omitidas por matrícula vacía o duplicada")
+    if rfid_invalidos:
+        notas.append(f"alumnos.csv: {rfid_invalidos} RFID inválidos ignorados")
+    if rfid_duplicados:
+        notas.append(
+            "alumnos.csv: "
+            f"{len(rfid_duplicados)} RFID compartidos por varias matrículas; "
+            "se resolverán como conflicto al registrar"
+        )
 
     return resultado
 
@@ -454,6 +489,19 @@ def podar_obsoletos(
         )
 
 
+def aplicar_migracion_rfid(engine: Any) -> None:
+    if not RUTA_MIGRACION_RFID.is_file():
+        raise RuntimeError(f"No existe la migración de RFID: {RUTA_MIGRACION_RFID}")
+    sentencias = [
+        sentencia.strip()
+        for sentencia in RUTA_MIGRACION_RFID.read_text(encoding="utf-8").split(";")
+        if sentencia.strip()
+    ]
+    with engine.begin() as conn:
+        for sentencia in sentencias:
+            conn.execute(text(sentencia))
+
+
 def main() -> None:
     url_admin = settings.university_admin_database_url
     if not url_admin:
@@ -464,6 +512,7 @@ def main() -> None:
 
     engine = create_engine(url_admin, pool_pre_ping=True)
     BaseUniversidad.metadata.create_all(engine)
+    aplicar_migracion_rfid(engine)
     Sesion = sessionmaker(bind=engine, expire_on_commit=False)
 
     archivos: dict[str, list[dict[str, str | None]]] = {}

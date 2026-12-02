@@ -1,0 +1,204 @@
+<div class="space-y-5">
+  <div>
+    <h2 class="text-lg font-bold text-texto">{{ MENSAJES.becas.titulo }}</h2>
+    <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.becas.descripcion }}</p>
+  </div>
+
+  <form
+    [formGroup]="filtros"
+    (ngSubmit)="cargar()"
+    class="flex flex-col gap-3 rounded-tarjeta border border-borde bg-superficie p-4 shadow-card lg:flex-row lg:items-end"
+  >
+    <label class="flex flex-1 flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.becas.periodo }}
+      <select
+        formControlName="periodo_id"
+        (change)="cargar()"
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+      >
+        @for (periodo of periodos(); track periodo.id) {
+          <option [value]="periodo.id">{{ periodo.nombre }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex flex-1 flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.becas.cafeteria }}
+      <select
+        formControlName="cafeteria_id"
+        (change)="cargar()"
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+      >
+        <option value="">{{ MENSAJES.alumnos.todasCafeterias }}</option>
+        @for (cafeteria of cafeterias(); track cafeteria.id) {
+          <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex flex-1 flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.becas.estatus }}
+      <select
+        formControlName="estatus"
+        (change)="cargar()"
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+      >
+        <option value="">{{ MENSAJES.alumnos.todos }}</option>
+        @for (estado of estatus; track estado) {
+          <option [value]="estado">{{ estado }}</option>
+        }
+      </select>
+    </label>
+    <app-boton tipo="submit">{{ MENSAJES.alumnos.buscarBoton }}</app-boton>
+  </form>
+
+  @if (cargando()) {
+    <app-estado-carga />
+  } @else if (error()) {
+    <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
+  } @else {
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      @for (fila of ocupacion(); track fila.cafeteriaId) {
+        <div class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-bold text-texto">{{ fila.nombre }}</p>
+            <span class="text-xs font-semibold text-texto-suave">
+              {{ fila.ocupados }}/{{ fila.cupo }} {{ MENSAJES.becas.ocupados }}
+            </span>
+          </div>
+          <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-fondo">
+            <div
+              class="h-full rounded-full"
+              [class.bg-error]="fila.cupo > 0 && fila.ocupados >= fila.cupo"
+              [class.bg-primario]="fila.cupo === 0 || fila.ocupados < fila.cupo"
+              [style.width.%]="fila.cupo > 0 ? (fila.ocupados / fila.cupo) * 100 : 0"
+            ></div>
+          </div>
+          @if (fila.cupo === 0) {
+            <p class="mt-2 text-xs text-texto-suave">{{ MENSAJES.becas.sinCupo }}</p>
+          }
+        </div>
+      }
+    </div>
+
+    <app-panel [titulo]="MENSAJES.becas.asignar">
+      <form
+        [formGroup]="asignacion"
+        (ngSubmit)="asignar()"
+        class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.alumnos.matricula }}
+          <div class="flex gap-2">
+            <input
+              formControlName="matricula"
+              type="search"
+              class="h-10 min-w-0 flex-1 rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              (keydown.enter)="buscarCandidatos()"
+            />
+            <app-boton
+              [cargando]="buscando()"
+              [deshabilitado]="buscando()"
+              (activar)="buscarCandidatos()"
+              >{{ MENSAJES.alumnos.buscarBoton }}</app-boton
+            >
+          </div>
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.becas.alumno }}
+          <select
+            formControlName="estudiante_id"
+            class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+          >
+            <option value="">—</option>
+            @for (candidato of candidatos(); track candidato.id) {
+              <option [value]="candidato.id">
+                {{ candidato.nombres }} {{ candidato.apellidos }} · {{ candidato.matricula }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.becas.cafeteria }}
+          <select
+            formControlName="cafeteria_id"
+            class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
+          >
+            @for (cafeteria of cafeterias(); track cafeteria.id) {
+              <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
+            }
+          </select>
+        </label>
+        <div class="flex items-end">
+          <app-boton
+            tipo="submit"
+            [cargando]="asignando()"
+            [deshabilitado]="asignando() || !candidatos().length"
+            >{{ MENSAJES.becas.asignar }}</app-boton
+          >
+        </div>
+      </form>
+      @if (aviso()) {
+        <p class="mx-4 mb-4 rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
+          {{ aviso() }}
+        </p>
+      }
+      @if (errorAsignacion()) {
+        <div class="mx-4 mb-4 rounded-lg bg-error-tinte p-3 text-sm text-error-texto" role="alert">
+          <p>{{ errorAsignacion() }}</p>
+          @if (listaEsperaId()) {
+            <a
+              routerLink="/admin/lista-espera"
+              [queryParams]="{ periodo_id: filtros.controls.periodo_id.value }"
+              class="mt-1 inline-block font-semibold underline"
+              >{{ MENSAJES.becas.irListaEspera }}</a
+            >
+          }
+        </div>
+      }
+    </app-panel>
+
+    <app-panel [titulo]="MENSAJES.becas.titulo">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-left">
+          <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
+            <tr>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.alumno }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.cafeteria }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.becas.estatus }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">Activación</th>
+              <th class="px-5 py-3 font-bold" scope="col">Baja</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-borde">
+            @for (beca of becas(); track beca.id) {
+              <tr class="hover:bg-fondo">
+                <td class="px-5 py-4 text-sm font-semibold text-texto">
+                  {{ nombreAlumno()(beca.estudiante_id) }}
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">
+                  {{ nombreCafeteria()(beca.cafeteria_id) }}
+                </td>
+                <td class="px-5 py-4">
+                  <app-distintivo-estado [tipo]="beca.estatus">{{
+                    beca.estatus
+                  }}</app-distintivo-estado>
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">
+                  {{ beca.fecha_activacion ?? '—' }}
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">
+                  {{ beca.fecha_cancelacion ?? '—' }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="px-5 py-10 text-center" colspan="5">
+                  <app-estado-vacio mensaje="No hay becas con esos filtros." />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-panel>
+  }
+</div>
