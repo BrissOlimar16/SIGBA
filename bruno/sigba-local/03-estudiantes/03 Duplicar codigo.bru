@@ -24,6 +24,8 @@ body:json {
 tests {
   test("Codigo de lector duplicado devuelve 409", function() {
     expect(res.getStatus()).to.equal(409);
-    expect(res.getBody().detail).to.equal("Código de lector ya asignado");
+    expect(res.getBody().detail).to.equal(
+      "RFID ya asignado a otra credencial. Reportar a Servicios Escolares."
+    );
   });
 }

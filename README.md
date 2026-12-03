@@ -31,15 +31,16 @@ docker compose exec -T -w /app backend env PYTHONPATH=/app python -m app.seed
 
 Endpoints de alumnos (loguearse primero con `POST /api/auth/login` y enviar el token como `Authorization: Bearer <token>`):
 
-- `GET /api/estudiantes`: lista con filtros `matricula`, `codigo_lector` y `activo`.
+- `GET /api/estudiantes`: lista con filtros `matricula`, `nombres`, `codigo_lector` y `activo`.
 - `POST /api/estudiantes`: alta manual; crea la credencial `ficha` si se envía `codigo_lector`.
 - `GET /api/estudiantes/{id}`: ficha individual.
-- `PATCH /api/estudiantes/{id}`: edición de datos.
-- `POST /api/estudiantes/{id}/baja`: baja lógica con `{ "motivo": "..." }` y auditoría.
-- `POST /api/estudiantes/{id}/reactivar`: reactivación con auditoría.
-- `POST /api/estudiantes/{id}/credenciales`: reemplaza la credencial y conserva el historial.
+- `PATCH /api/estudiantes/{id}`: edición de datos; la matrícula no es modificable.
+- `POST /api/estudiantes/{id}/baja`: baja lógica con `{ "motivo": "..." }`; cancela las becas ocupadas, libera cupo y conserva el historial.
+- `POST /api/estudiantes/{id}/reactivar`: reactivación con auditoría; restaura la última credencial válida si sigue disponible.
+- `POST /api/estudiantes/{id}/credenciales`: reemplaza la credencial y conserva el historial. Un alumno inactivo debe reactivarse antes.
 - `GET /api/estudiantes/externos`: búsqueda en el snapshot universitario.
-- `POST /api/estudiantes/importar?matricula=...`: importa un alumno del snapshot.
+- `POST /api/estudiantes/importar?matricula=...`: importa un alumno directamente desde el snapshot. La interfaz usa estos datos como precarga del wizard para completar beca y verificación.
+- `POST /api/estudiantes/{id}/beca`: asigna o reasigna `{ "periodo_id": ..., "cafeteria_id": ... }` validando cupo.
 - `POST /api/estudiantes/{id}/consentimiento`: registra o actualiza el consentimiento biométrico de la política indicada.
 - `GET /api/estudiantes/{id}/consentimiento`: consulta el último consentimiento registrado.
 
@@ -59,9 +60,11 @@ Catálogos, cupo y becas:
 - `PATCH /api/periodos/{periodo_id}/cafeterias/{cafeteria_id}/cupo`: actualiza el cupo con auditoría.
 - `POST /api/becas`: alta de beca; si no hay cupo, crea una entrada en lista de espera y responde `409` con `{ "mensaje": "Cupo lleno", "lista_espera_id": ... }`.
 - `GET /api/becas`: consulta con filtros `periodo_id`, `cafeteria_id` y `estatus`.
+- `POST /api/becas/{id}/cancelar`: cancela una beca con `{ "motivo": "..." }` y auditoría.
 - `POST /api/lista-espera`, `GET /api/lista-espera` y `PATCH /api/lista-espera/{id}`: gestión de lista de espera.
+- `POST /api/lista-espera/{id}/promover`: convierte una entrada `esperando` en beca activa con `{ "cafeteria_id": ... }`, validando alumno, periodo y cupo.
 
-El cupo ocupado cuenta becas `activa` y `pendiente_baja`; las becas `cancelada` y `finalizada` liberan el lugar.
+El cupo ocupado cuenta becas `activa` y `pendiente_baja`; las becas `cancelada` y `finalizada` liberan el lugar. La promoción exige que la matrícula de la entrada corresponda a un alumno registrado y activo.
 
 Pruebas:
 

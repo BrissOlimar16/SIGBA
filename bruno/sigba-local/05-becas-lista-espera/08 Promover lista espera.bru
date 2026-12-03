@@ -4,8 +4,8 @@ meta {
   seq: 8
 }
 
-patch {
-  url: {{baseUrl}}/api/lista-espera/{{listaEsperaId}}
+post {
+  url: {{baseUrl}}/api/lista-espera/{{listaEsperaId}}/promover
   body: json
 }
 
@@ -15,19 +15,18 @@ headers {
 
 body:json {
   {
-    "posicion": 2,
-    "estatus": "promovido"
+    "cafeteria_id": {{cafeteriaId2}}
   }
 }
 
 tests {
-  test("Promover entrada devuelve 200", function() {
-    expect(res.getStatus()).to.equal(200);
+  test("Promover entrada devuelve 201", function() {
+    expect(res.getStatus()).to.equal(201);
   });
 
-  test("Posicion y estatus se actualizan", function() {
+  test("Se crea una beca activa", function() {
     const body = res.getBody();
-    expect(body.posicion).to.equal(2);
-    expect(body.estatus).to.equal("promovido");
+    expect(body.estatus).to.equal("activa");
+    expect(body.cafeteria_id).to.equal(Number(bru.getVar("cafeteriaId2")));
   });
 }
