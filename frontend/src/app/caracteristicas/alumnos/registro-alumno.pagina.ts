@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { BotonComponent } from '@compartido/interfaz/boton';
 import { IconoComponent } from '@nucleo/iconos/icono';
 import { PanelComponent } from '@compartido/interfaz/panel';
@@ -33,7 +33,6 @@ export class RegistroAlumnoPagina {
   private readonly repo = inject(ESTUDIANTES_REPOSITORY);
   private readonly periodosRepo = inject(PERIODOS_REPOSITORY);
   private readonly cafeteriasRepo = inject(CAFETERIAS_REPOSITORY);
-  private readonly router = inject(Router);
 
   protected readonly pasos = [
     MENSAJES.registro.credencial,
@@ -60,7 +59,6 @@ export class RegistroAlumnoPagina {
   protected readonly consultaExterna = signal('');
   protected readonly externos = signal<EstudianteExternoOut[]>([]);
   protected readonly buscandoExternos = signal(false);
-  protected readonly importando = signal<string | null>(null);
   protected readonly errorExterno = signal<string | null>(null);
 
   private readonly cdr = inject(ChangeDetectorRef);
@@ -91,6 +89,11 @@ export class RegistroAlumnoPagina {
   }
 
   protected sinCredencial(): void {
+    const control = this.form.controls.codigo_lector;
+    control.setValue('', { emitEvent: false });
+    control.markAsPristine();
+    control.markAsUntouched();
+    control.setErrors(null);
     this.verificadoExterno.set(false);
     this.errorRfid.set(null);
     this.avanzar();
@@ -108,6 +111,7 @@ export class RegistroAlumnoPagina {
     control.setValue(codigo, { emitEvent: false });
     if (codigo.length !== 10) {
       control.markAsTouched();
+      this.errorRfid.set(MENSAJES.alumnos.codigoInvalido);
       return;
     }
 
@@ -195,18 +199,8 @@ export class RegistroAlumnoPagina {
     this.focusMatricula();
   }
 
-  protected async importarExterno(externo: EstudianteExternoOut): Promise<void> {
-    if (this.importando()) return;
-    this.importando.set(externo.matricula);
-    this.errorExterno.set(null);
-    try {
-      const creado = await this.repo.importar(externo.matricula);
-      await this.router.navigate(['/admin/alumnos', creado.id]);
-    } catch (e) {
-      this.errorExterno.set(e instanceof ApiError ? e.detail : 'No se pudo importar el alumno.');
-    } finally {
-      this.importando.set(null);
-    }
+  protected importarExterno(externo: EstudianteExternoOut): void {
+    this.usarExterno(externo);
   }
 
   protected nombreCafeteriaSeleccionada(): string {
@@ -253,6 +247,7 @@ export class RegistroAlumnoPagina {
       nombres: externo.nombres || this.form.controls.nombres.value,
       carrera_codigo: externo.licenciatura_codigo ?? '',
       carrera_nombre: externo.carrera_nombre ?? externo.licenciatura_codigo ?? '',
+      codigo_lector: externo.rfid || this.form.controls.codigo_lector.value,
     });
     this.verificadoExterno.set(verificado);
   }

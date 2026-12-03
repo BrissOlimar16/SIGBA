@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Beca, BecaCreate, EstatusBeca, FiltroBecas } from '@nucleo/dominio';
+import { Beca, BecaCreate, BecaReasignarRequest, EstatusBeca, FiltroBecas } from '@nucleo/dominio';
 import { aApiError } from '@nucleo/datos/api-error';
 import { BecasRepository } from './becas.repository';
 
@@ -10,6 +10,7 @@ import { BecasRepository } from './becas.repository';
 export class HttpBecasRepository implements BecasRepository {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/becas`;
+  private readonly baseEstudiantes = `${environment.apiBaseUrl}/estudiantes`;
 
   async listar(filtros: FiltroBecas | EstatusBeca = {}): Promise<Beca[]> {
     const opciones: FiltroBecas = typeof filtros === 'string' ? { estatus: filtros } : filtros;
@@ -27,6 +28,14 @@ export class HttpBecasRepository implements BecasRepository {
 
   async crear(datos: BecaCreate): Promise<Beca> {
     return this.req(this.http.post<Beca>(this.base, datos));
+  }
+
+  async reasignar(estudianteId: number, datos: BecaReasignarRequest): Promise<Beca> {
+    return this.req(this.http.post<Beca>(`${this.baseEstudiantes}/${estudianteId}/beca`, datos));
+  }
+
+  async cancelar(becaId: number, motivo: string): Promise<Beca> {
+    return this.req(this.http.post<Beca>(`${this.base}/${becaId}/cancelar`, { motivo }));
   }
 
   private async req<T>(o$: Observable<T>): Promise<T> {

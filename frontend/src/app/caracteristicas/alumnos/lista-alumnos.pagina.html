@@ -34,6 +34,16 @@
       />
     </label>
     <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold text-texto">
+      {{ MENSAJES.registro.nombres }}
+      <input
+        type="search"
+        formControlName="nombres"
+        class="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+        [attr.aria-label]="MENSAJES.registro.nombres"
+        [placeholder]="MENSAJES.alumnos.buscar"
+      />
+    </label>
+    <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold text-texto">
       {{ MENSAJES.alumnos.codigoLector }}
       <input
         type="search"
@@ -175,7 +185,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-borde">
-            @for (alumno of alumnos(); track alumno.id) {
+            @for (alumno of alumnosPagina(); track alumno.id) {
               <tr
                 class="cursor-pointer hover:bg-fondo"
                 [routerLink]="['/admin/alumnos', alumno.id]"
@@ -269,6 +279,33 @@
           </tbody>
         </table>
       </div>
+      <footer
+        class="flex flex-col gap-3 border-t border-borde px-5 py-3 text-xs text-texto-suave sm:flex-row sm:items-center sm:justify-between"
+        [attr.aria-busy]="cargandoDetalles()"
+      >
+        <span data-prueba="rango-alumnos">{{ rango() }}</span>
+        <div class="flex items-center gap-2">
+          <app-boton
+            variante="fantasma"
+            data-prueba="pagina-anterior"
+            [deshabilitado]="!hayAnterior()"
+            (activar)="cambiarPagina(pagina() - 1)"
+            >{{ MENSAJES.alumnos.anterior }}</app-boton
+          >
+          <span
+            class="grid min-w-8 place-items-center rounded-control bg-primario px-2 font-semibold text-white"
+            data-prueba="pagina-actual"
+            >Página {{ pagina() }} de {{ totalPaginas() }}</span
+          >
+          <app-boton
+            variante="fantasma"
+            data-prueba="pagina-siguiente"
+            [deshabilitado]="!haySiguiente()"
+            (activar)="cambiarPagina(pagina() + 1)"
+            >{{ MENSAJES.alumnos.siguiente }}</app-boton
+          >
+        </div>
+      </footer>
     </app-panel>
   }
 </div>

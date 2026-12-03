@@ -72,6 +72,8 @@ export class DetalleAlumnoPagina implements OnInit {
   protected readonly alumno = signal<AlumnoVista | null>(null);
   protected readonly beca = signal<Beca | null>(null);
   protected readonly cafeteria = signal<string>('—');
+  protected readonly cafeterias = signal<Cafeteria[]>([]);
+  protected readonly periodos = signal<Periodo[]>([]);
   protected readonly consentimiento = signal<ConsentimientoOut | null>(null);
   protected readonly editando = signal(false);
   protected readonly enviando = signal(false);
@@ -79,6 +81,15 @@ export class DetalleAlumnoPagina implements OnInit {
   protected readonly aviso = signal<string | null>(null);
   protected readonly codigo = signal('');
   protected readonly guardandoCodigo = signal(false);
+  protected readonly reasignando = signal(false);
+  protected readonly cancelando = signal(false);
+  protected readonly periodoBecaId = signal<number | null>(null);
+  protected readonly cafeteriaBecaId = signal<number | null>(null);
+  protected readonly motivoCancelacion = signal('');
+  protected readonly becaCancelable = computed(() => {
+    const beca = this.beca();
+    return beca?.estatus === 'activa' || beca?.estatus === 'pendiente_baja';
+  });
 
   private readonly fb = inject(FormBuilder);
   private readonly repo = inject(ESTUDIANTES_REPOSITORY);
@@ -86,7 +97,7 @@ export class DetalleAlumnoPagina implements OnInit {
   private readonly faltas = inject(FALTAS_REPOSITORY);
   private readonly rostros = inject(ROSTROS_REPOSITORY);
   private readonly cafeteriasRepo = inject(CAFETERIAS_REPOSITORY);
-  private readonly periodos = inject(PERIODOS_REPOSITORY);
+  private readonly periodosRepo = inject(PERIODOS_REPOSITORY);
 
   protected readonly form = this.fb.nonNullable.group({
     nombres: ['', [Validators.required, Validators.maxLength(200)]],
@@ -105,13 +116,14 @@ export class DetalleAlumnoPagina implements OnInit {
     this.error.set(null);
     const id = Number(this.id());
     try {
-      const [estudiante, becas, cafeterias, periodo, consentimiento] = await Promise.all([
+      const [estudiante, becas, cafeterias, periodos, consentimiento] = await Promise.all([
         this.repo.obtener(id),
         this.seguro(() => this.becas.porEstudiante(id), [] as Beca[]),
         this.seguro(() => this.cafeteriasRepo.listar(), [] as Cafeteria[]),
-        this.seguro(() => this.periodos.periodoActivo(), null as Periodo | null),
+        this.seguro(() => this.periodosRepo.listar(), [] as Periodo[]),
         this.seguro(() => this.repo.obtenerConsentimiento(id), null as ConsentimientoOut | null),
       ]);
+      const periodo = periodos.find((p) => p.activo) ?? periodos[0] ?? null;
       const [faltas, rostros] = await Promise.all([
         this.seguro(
           () => this.faltas.listar({ estudiante_id: id, periodo_id: periodo?.id }),
@@ -119,14 +131,23 @@ export class DetalleAlumnoPagina implements OnInit {
         ),
         this.seguro(() => this.rostros.porEstudiante(id), [] as Rostro[]),
       ]);
-      const beca = becas.find((b) => b.estatus === 'activa') ?? becas[0] ?? null;
+      const beca =
+        becas.find((b) => b.estatus === 'activa') ??
+        becas.find((b) => b.estatus === 'pendiente_baja') ??
+        becas[0] ??
+        null;
       const cafeteria = beca
         ? (cafeterias.find((c) => c.id === beca.cafeteria_id)?.nombre ??
           `Cafetería ${beca.cafeteria_id}`)
         : '—';
       this.periodo.set(periodo);
+      this.periodos.set(periodos);
+      this.cafeterias.set(cafeterias);
       this.beca.set(beca);
       this.cafeteria.set(cafeteria);
+      this.periodoBecaId.set(beca?.periodo_id ?? periodo?.id ?? null);
+      this.cafeteriaBecaId.set(beca?.cafeteria_id ?? cafeterias[0]?.id ?? null);
+      this.motivoCancelacion.set('');
       this.consentimiento.set(consentimiento);
       this.alumno.set(
         aAlumnoVista(estudiante, {
@@ -249,6 +270,70 @@ export class DetalleAlumnoPagina implements OnInit {
       );
     } finally {
       this.enviando.set(false);
+    }
+  }
+
+  protected nombrePeriodo(id: number | null | undefined): string {
+    return this.periodos().find((p) => p.id === id)?.nombre ?? '—';
+  }
+
+  protected cambiarPeriodoBeca(evento: Event): void {
+    const valor = Number((evento.target as HTMLSelectElement).value);
+    this.periodoBecaId.set(Number.isFinite(valor) && valor > 0 ? valor : null);
+  }
+
+  protected cambiarCafeteriaBeca(evento: Event): void {
+    const valor = Number((evento.target as HTMLSelectElement).value);
+    this.cafeteriaBecaId.set(Number.isFinite(valor) && valor > 0 ? valor : null);
+  }
+
+  protected cambiarMotivoCancelacion(evento: Event): void {
+    this.motivoCancelacion.set((evento.target as HTMLInputElement).value);
+  }
+
+  protected async reasignarBeca(): Promise<void> {
+    const periodoId = this.periodoBecaId();
+    const cafeteriaId = this.cafeteriaBecaId();
+    this.accionError.set(null);
+    this.aviso.set(null);
+    if (!periodoId || !cafeteriaId) {
+      this.accionError.set(MENSAJES.alumnos.seleccionBecaRequerida);
+      return;
+    }
+    this.reasignando.set(true);
+    try {
+      await this.becas.reasignar(Number(this.id()), {
+        periodo_id: periodoId,
+        cafeteria_id: cafeteriaId,
+      });
+      this.aviso.set(MENSAJES.alumnos.becaReasignada);
+      await this.cargar();
+    } catch (e) {
+      this.accionError.set(e instanceof ApiError ? e.detail : 'No se pudo guardar la beca.');
+    } finally {
+      this.reasignando.set(false);
+    }
+  }
+
+  protected async cancelarBeca(): Promise<void> {
+    const beca = this.beca();
+    this.accionError.set(null);
+    this.aviso.set(null);
+    if (!beca || !this.becaCancelable()) return;
+    const motivo = this.motivoCancelacion().trim();
+    if (!motivo) {
+      this.accionError.set(MENSAJES.alumnos.motivoBecaRequerido);
+      return;
+    }
+    this.cancelando.set(true);
+    try {
+      await this.becas.cancelar(beca.id, motivo);
+      this.aviso.set(MENSAJES.alumnos.becaCancelada);
+      await this.cargar();
+    } catch (e) {
+      this.accionError.set(e instanceof ApiError ? e.detail : 'No se pudo cancelar la beca.');
+    } finally {
+      this.cancelando.set(false);
     }
   }
 

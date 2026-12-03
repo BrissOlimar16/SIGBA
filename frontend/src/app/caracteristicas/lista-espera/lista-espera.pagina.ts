@@ -4,8 +4,12 @@ import { BotonComponent } from '@compartido/interfaz/boton';
 import { DistintivoEstadoComponent } from '@compartido/interfaz/distintivo-estado';
 import { PanelComponent } from '@compartido/interfaz/panel';
 import { MENSAJES } from '@nucleo/mensajes.es';
-import { LISTA_ESPERA_REPOSITORY, PERIODOS_REPOSITORY } from '@nucleo/repositorios';
-import { ApiError, EstatusLista, ListaEspera, Periodo } from '@nucleo/dominio';
+import {
+  CAFETERIAS_REPOSITORY,
+  LISTA_ESPERA_REPOSITORY,
+  PERIODOS_REPOSITORY,
+} from '@nucleo/repositorios';
+import { ApiError, Cafeteria, EstatusLista, ListaEspera, Periodo } from '@nucleo/dominio';
 import { EstadoCargaComponent } from '@compartido/interfaz/estado-carga';
 import { EstadoVacioComponent } from '@compartido/interfaz/estado-vacio';
 
@@ -32,15 +36,19 @@ export class ListaEsperaPagina {
   private readonly fb = inject(FormBuilder);
   private readonly repo = inject(LISTA_ESPERA_REPOSITORY);
   private readonly periodosRepo = inject(PERIODOS_REPOSITORY);
+  private readonly cafeteriasRepo = inject(CAFETERIAS_REPOSITORY);
 
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<string | null>(null);
   protected readonly periodos = signal<Periodo[]>([]);
+  protected readonly cafeterias = signal<Cafeteria[]>([]);
   protected readonly seleccionado = signal<number | null>(null);
   protected readonly entradas = signal<ListaEspera[]>([]);
   protected readonly borradores = signal<Record<number, BorradorLista>>({});
+  protected readonly cafeteriasElegidas = signal<Record<number, number>>({});
   protected readonly actualizando = signal<number | null>(null);
+  protected readonly promoviendo = signal<number | null>(null);
   protected readonly creando = signal(false);
 
   protected readonly estatus: EstatusLista[] = ['esperando', 'promovido', 'descartado'];
@@ -61,8 +69,12 @@ export class ListaEsperaPagina {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      const periodos = await this.periodosRepo.listar();
+      const [periodos, cafeterias] = await Promise.all([
+        this.periodosRepo.listar(),
+        this.cafeteriasRepo.listar(),
+      ]);
       this.periodos.set(periodos);
+      this.cafeterias.set(cafeterias);
       const id =
         this.seleccionado() ?? periodos.find((p) => p.activo)?.id ?? periodos[0]?.id ?? null;
       await this.seleccionar(id);
@@ -84,6 +96,7 @@ export class ListaEsperaPagina {
     try {
       this.entradas.set(await this.repo.listar(id));
       this.borradores.set({});
+      this.cafeteriasElegidas.set({});
     } catch (e) {
       this.error.set(e instanceof ApiError ? e.detail : 'No se pudo cargar la lista de espera.');
     } finally {
@@ -139,6 +152,38 @@ export class ListaEsperaPagina {
       this.error.set(e instanceof ApiError ? e.detail : 'No se pudo actualizar la solicitud.');
     } finally {
       this.actualizando.set(null);
+    }
+  }
+
+  protected cafeteriaElegida(entrada: ListaEspera): number | null {
+    return this.cafeteriasElegidas()[entrada.id] ?? this.cafeterias()[0]?.id ?? null;
+  }
+
+  protected cambiarCafeteria(entrada: ListaEspera, evento: Event): void {
+    const valor = Number((evento.target as HTMLSelectElement).value);
+    if (!Number.isFinite(valor) || valor <= 0) return;
+    this.cafeteriasElegidas.update((mapa) => ({ ...mapa, [entrada.id]: valor }));
+  }
+
+  protected async promover(entrada: ListaEspera): Promise<void> {
+    if (entrada.estatus !== 'esperando' || this.promoviendo() !== null) return;
+    const cafeteriaId = this.cafeteriaElegida(entrada);
+    this.error.set(null);
+    this.aviso.set(null);
+    if (!cafeteriaId) {
+      this.error.set(MENSAJES.listaEspera.seleccionaCafeteria);
+      return;
+    }
+    const periodoId = this.seleccionado();
+    this.promoviendo.set(entrada.id);
+    try {
+      await this.repo.promover(entrada.id, cafeteriaId);
+      if (periodoId) await this.seleccionar(periodoId);
+      this.aviso.set(MENSAJES.listaEspera.promovida);
+    } catch (e) {
+      this.error.set(e instanceof ApiError ? e.detail : 'No se pudo promover la entrada.');
+    } finally {
+      this.promoviendo.set(null);
     }
   }
 

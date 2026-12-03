@@ -217,6 +217,11 @@ export interface BecaCreate {
   estatus?: EstatusBeca;
 }
 
+export interface BecaReasignarRequest {
+  periodo_id: number;
+  cafeteria_id: number;
+}
+
 /** Filtros de `GET /api/becas`. */
 export interface FiltroBecas {
   periodo_id?: number;

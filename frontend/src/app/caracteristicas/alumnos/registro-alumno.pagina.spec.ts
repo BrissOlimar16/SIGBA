@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RegistroAlumnoPagina } from './registro-alumno.pagina';
 import { provideMockData } from '@nucleo/datos';
 import { ESTUDIANTES_REPOSITORY } from '@nucleo/repositorios';
+import { MENSAJES } from '@nucleo/mensajes.es';
 import { ApiError, EstudianteExternoOut, RegistroEstudianteOut } from '@nucleo/dominio';
 
 type Componente = {
@@ -20,6 +21,9 @@ type Componente = {
   };
   alEnterCodigo: (evento: KeyboardEvent) => Promise<void>;
   guardar: () => Promise<void>;
+  sinCredencial: () => void;
+  usarExterno: (externo: EstudianteExternoOut) => void;
+  importarExterno: (externo: EstudianteExternoOut) => void;
 };
 
 const EXTERNO: EstudianteExternoOut = {
@@ -37,6 +41,7 @@ function setup() {
     providers: [provideRouter([]), ...provideMockData()],
   });
   const repo = TestBed.inject(ESTUDIANTES_REPOSITORY);
+  const router = TestBed.inject(Router);
   const crear = vi.spyOn(repo, 'crear');
   const registrar = vi.spyOn(repo, 'registrar');
   const fixture = TestBed.createComponent(RegistroAlumnoPagina);
@@ -46,6 +51,7 @@ function setup() {
     raiz: fixture.nativeElement as HTMLElement,
     c: fixture.componentInstance as unknown as Componente,
     repo,
+    router,
     crear,
     registrar,
   };
@@ -71,7 +77,7 @@ describe('RegistroAlumnoPagina', () => {
     expect(crear).not.toHaveBeenCalled();
   });
 
-  it('Enter con código incompleto no avanza', async () => {
+  it('Enter con código incompleto no avanza y muestra el error visible', async () => {
     const { fixture, raiz, c } = setup();
     c.form.controls.codigo_lector.setValue('123');
 
@@ -79,7 +85,64 @@ describe('RegistroAlumnoPagina', () => {
     fixture.detectChanges();
 
     expect(c.pasoActivo()).toBe(0);
+    expect(c.errorRfid()).toBe(MENSAJES.alumnos.codigoInvalido);
+    expect(raiz.querySelector('[role="alert"]')?.textContent).toContain(
+      MENSAJES.alumnos.codigoInvalido,
+    );
     expect(raiz.querySelector('#matricula')).toBeFalsy();
+  });
+
+  it('sinCredencial limpia el código, sus errores y avanza sin tocar los datos personales', async () => {
+    const { fixture, c } = setup();
+    c.form.patchValue({ nombres: 'Ana Pérez' });
+    c.form.controls.codigo_lector.setValue('123');
+
+    await c.alEnterCodigo(enter());
+    fixture.detectChanges();
+    expect(c.errorRfid()).toBeTruthy();
+
+    c.sinCredencial();
+    fixture.detectChanges();
+
+    expect(c.form.controls.codigo_lector.value).toBe('');
+    expect(c.errorRfid()).toBeNull();
+    expect(c.form.controls.nombres.value).toBe('Ana Pérez');
+    expect(c.pasoActivo()).toBe(1);
+  });
+
+  it('aplicarExterno copia el RFID del padrón al formulario', () => {
+    const { fixture, c } = setup();
+
+    c.usarExterno(EXTERNO);
+    fixture.detectChanges();
+
+    expect(c.form.controls.codigo_lector.value).toBe(EXTERNO.rfid);
+    expect(c.form.controls.matricula.value).toBe(EXTERNO.matricula);
+    expect(c.pasoActivo()).toBe(1);
+  });
+
+  it('aplicarExterno conserva el código actual si el padrón no trae RFID', () => {
+    const { c } = setup();
+    c.form.controls.codigo_lector.setValue('0987654321');
+
+    c.usarExterno({ ...EXTERNO, rfid: null });
+
+    expect(c.form.controls.codigo_lector.value).toBe('0987654321');
+  });
+
+  it('la acción de importar precarga los datos y no llama al endpoint de importación', () => {
+    const { fixture, c, repo, router } = setup();
+    const importar = vi.spyOn(repo, 'importar');
+    const navegar = vi.spyOn(router, 'navigate');
+
+    c.importarExterno(EXTERNO);
+    fixture.detectChanges();
+
+    expect(importar).not.toHaveBeenCalled();
+    expect(navegar).not.toHaveBeenCalled();
+    expect(c.form.controls.matricula.value).toBe(EXTERNO.matricula);
+    expect(c.form.controls.codigo_lector.value).toBe(EXTERNO.rfid);
+    expect(c.pasoActivo()).toBe(1);
   });
 
   it('un Enter duplicado no avanza dos veces', async () => {

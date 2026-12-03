@@ -3,7 +3,13 @@ import { provideRouter } from '@angular/router';
 import { DetalleAlumnoPagina } from './detalle-alumno.pagina';
 import { MENSAJES } from '@nucleo/mensajes.es';
 import { provideMockData } from '@nucleo/datos';
-import { ESTUDIANTES_REPOSITORY } from '@nucleo/repositorios';
+import { BECAS_REPOSITORY, ESTUDIANTES_REPOSITORY } from '@nucleo/repositorios';
+import { ApiError, Beca } from '@nucleo/dominio';
+
+type Senal<T> = {
+  (): T;
+  set: (valor: T) => void;
+};
 
 type Componente = {
   editando: () => boolean;
@@ -16,6 +22,14 @@ type Componente = {
     };
   };
   guardar: () => Promise<void>;
+  beca: () => Beca | null;
+  becaCancelable: () => boolean;
+  periodoBecaId: Senal<number | null>;
+  cafeteriaBecaId: Senal<number | null>;
+  motivoCancelacion: Senal<string>;
+  accionError: () => string | null;
+  reasignarBeca: () => Promise<void>;
+  cancelarBeca: () => Promise<void>;
 };
 
 async function setup(id = '1') {
@@ -24,6 +38,7 @@ async function setup(id = '1') {
     providers: [provideRouter([]), ...provideMockData()],
   });
   const repo = TestBed.inject(ESTUDIANTES_REPOSITORY);
+  const becas = TestBed.inject(BECAS_REPOSITORY);
   const actualizar = vi.spyOn(repo, 'actualizar');
   const fixture = TestBed.createComponent(DetalleAlumnoPagina);
   fixture.componentRef.setInput('id', id);
@@ -36,6 +51,7 @@ async function setup(id = '1') {
     raiz: fixture.nativeElement as HTMLElement,
     c,
     actualizar,
+    becas,
   };
 }
 
@@ -67,5 +83,65 @@ describe('DetalleAlumnoPagina', () => {
     expect(c.editando()).toBe(false);
     expect(raiz.textContent).toContain(MENSAJES.alumnos.guardado);
     expect(raiz.textContent).toContain('María Fernanda Editada');
+  });
+
+  it('reasigna periodo y cafetería y recarga la ficha', async () => {
+    const { fixture, raiz, c, becas } = await setup();
+    const reasignar = vi.spyOn(becas, 'reasignar');
+    const porEstudiante = vi.spyOn(becas, 'porEstudiante');
+
+    c.periodoBecaId.set(1);
+    c.cafeteriaBecaId.set(2);
+    await c.reasignarBeca();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(reasignar).toHaveBeenCalledWith(1, { periodo_id: 1, cafeteria_id: 2 });
+    expect(porEstudiante).toHaveBeenCalled();
+    expect(c.beca()?.cafeteria_id).toBe(2);
+    expect(raiz.textContent).toContain(MENSAJES.alumnos.becaReasignada);
+  });
+
+  it('cancela la beca activa con motivo y recarga la ficha', async () => {
+    const { fixture, raiz, c, becas } = await setup();
+    const cancelar = vi.spyOn(becas, 'cancelar');
+    const porEstudiante = vi.spyOn(becas, 'porEstudiante');
+
+    c.motivoCancelacion.set('Baja voluntaria');
+    await c.cancelarBeca();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(cancelar).toHaveBeenCalledWith(1, 'Baja voluntaria');
+    expect(porEstudiante).toHaveBeenCalled();
+    expect(c.beca()?.estatus).toBe('cancelada');
+    expect(c.becaCancelable()).toBe(false);
+    expect(raiz.textContent).toContain(MENSAJES.alumnos.becaCancelada);
+  });
+
+  it('exige motivo antes de cancelar la beca', async () => {
+    const { c, becas } = await setup();
+    const cancelar = vi.spyOn(becas, 'cancelar');
+
+    c.motivoCancelacion.set('   ');
+    await c.cancelarBeca();
+
+    expect(cancelar).not.toHaveBeenCalled();
+    expect(c.accionError()).toBe(MENSAJES.alumnos.motivoBecaRequerido);
+  });
+
+  it('muestra el detalle de ApiError al fallar la reasignación', async () => {
+    const { fixture, raiz, c, becas } = await setup();
+    vi.spyOn(becas, 'reasignar').mockRejectedValue(
+      new ApiError(409, 'No hay cupo disponible en la cafetería seleccionada.'),
+    );
+
+    c.periodoBecaId.set(1);
+    c.cafeteriaBecaId.set(2);
+    await c.reasignarBeca();
+    fixture.detectChanges();
+
+    expect(c.accionError()).toBe('No hay cupo disponible en la cafetería seleccionada.');
+    expect(raiz.textContent).toContain('No hay cupo disponible en la cafetería seleccionada.');
   });
 });

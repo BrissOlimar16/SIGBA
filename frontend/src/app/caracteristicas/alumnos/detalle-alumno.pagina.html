@@ -153,6 +153,83 @@
       </div>
     </app-panel>
 
+    <app-panel [titulo]="MENSAJES.alumnos.gestionBeca" data-prueba="gestion-beca">
+      <div class="space-y-4 p-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-sm text-texto-suave">{{ MENSAJES.alumnos.becaActual }}</span>
+          <app-distintivo-estado [tipo]="beca()?.estatus ?? 'neutro'">{{
+            beca()?.estatus ?? MENSAJES.alumnos.sinBeca
+          }}</app-distintivo-estado>
+          @if (beca(); as b) {
+            <span class="text-sm text-texto-suave">
+              {{ nombrePeriodo(b.periodo_id) }} · {{ cafeteria() }}
+            </span>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.alumnos.periodoBeca }}
+            <select
+              data-prueba="beca-periodo"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              [value]="periodoBecaId() ?? ''"
+              (change)="cambiarPeriodoBeca($event)"
+            >
+              @for (p of periodos(); track p.id) {
+                <option [value]="p.id">{{ p.nombre }}</option>
+              }
+            </select></label
+          >
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.alumnos.cafeteriaDestino }}
+            <select
+              data-prueba="beca-cafeteria"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              [value]="cafeteriaBecaId() ?? ''"
+              (change)="cambiarCafeteriaBeca($event)"
+            >
+              @for (c of cafeterias(); track c.id) {
+                <option [value]="c.id">{{ c.nombre }}</option>
+              }
+            </select></label
+          >
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <app-boton
+            [cargando]="reasignando()"
+            [deshabilitado]="reasignando() || cancelando()"
+            (activar)="reasignarBeca()"
+            >{{ MENSAJES.alumnos.reasignarBeca }}</app-boton
+          >
+        </div>
+
+        @if (becaCancelable()) {
+          <div class="border-t border-borde pt-4">
+            <label class="text-sm font-semibold text-texto"
+              >{{ MENSAJES.alumnos.motivoCancelacion }}
+              <input
+                data-prueba="beca-motivo"
+                type="text"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                [value]="motivoCancelacion()"
+                (input)="cambiarMotivoCancelacion($event)"
+              />
+            </label>
+            <app-boton
+              clase="mt-3"
+              variante="peligro"
+              [cargando]="cancelando()"
+              [deshabilitado]="cancelando() || reasignando()"
+              (activar)="cancelarBeca()"
+              >{{ MENSAJES.alumnos.cancelarBeca }}</app-boton
+            >
+          </div>
+        }
+      </div>
+    </app-panel>
+
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <app-panel [titulo]="MENSAJES.alumnos.credencialTitulo">
         <div class="p-5">

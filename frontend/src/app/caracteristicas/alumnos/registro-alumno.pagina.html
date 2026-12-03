@@ -117,12 +117,9 @@
                       <app-boton variante="secundario" (activar)="usarExterno(externo)">{{
                         MENSAJES.alumnos.usarDatos
                       }}</app-boton>
-                      <app-boton
-                        [cargando]="importando() === externo.matricula"
-                        [deshabilitado]="importando() !== null"
-                        (activar)="importarExterno(externo)"
-                        >{{ MENSAJES.alumnos.importarAlumno }}</app-boton
-                      >
+                      <app-boton (activar)="importarExterno(externo)">{{
+                        MENSAJES.alumnos.importarAlumno
+                      }}</app-boton>
                     </div>
                   </li>
                 }

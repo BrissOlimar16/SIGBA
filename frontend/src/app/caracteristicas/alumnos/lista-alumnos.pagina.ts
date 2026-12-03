@@ -31,9 +31,17 @@ interface Accion {
 
 interface FiltrosAlumno {
   matricula: string;
+  nombres: string;
   codigo_lector: string;
   activo: string;
 }
+
+interface DetalleAlumno {
+  faltas: number;
+  rostro: boolean;
+}
+
+export const TAMANO_PAGINA = 10;
 
 @Component({
   selector: 'app-lista-alumnos-pagina',
@@ -63,13 +71,17 @@ export class ListaAlumnosPagina {
 
   protected readonly filtros = this.fb.nonNullable.group<FiltrosAlumno>({
     matricula: '',
+    nombres: '',
     codigo_lector: '',
     activo: '',
   });
 
   protected readonly cargando = signal(true);
+  protected readonly cargandoDetalles = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly alumnos = signal<AlumnoVista[]>([]);
+  protected readonly pagina = signal(1);
+  private readonly detalles = signal<Map<number, DetalleAlumno>>(new Map());
   protected readonly maxFaltas = signal(6);
   protected readonly accion = signal<Accion | null>(null);
   protected readonly motivo = signal('');
@@ -77,6 +89,30 @@ export class ListaAlumnosPagina {
   protected readonly accionError = signal<string | null>(null);
   protected readonly accionEnviando = signal(false);
   protected readonly aviso = signal<string | null>(null);
+
+  private periodoActivoId: number | undefined;
+
+  protected readonly total = computed(() => this.alumnos().length);
+  protected readonly totalPaginas = computed(() =>
+    Math.max(1, Math.ceil(this.total() / TAMANO_PAGINA)),
+  );
+  protected readonly hayAnterior = computed(() => this.pagina() > 1);
+  protected readonly haySiguiente = computed(() => this.pagina() < this.totalPaginas());
+  protected readonly rango = computed(() => {
+    if (this.total() === 0) return 'Mostrando 0–0 de 0';
+    const inicio = (this.pagina() - 1) * TAMANO_PAGINA + 1;
+    const fin = Math.min(this.pagina() * TAMANO_PAGINA, this.total());
+    return `Mostrando ${inicio}–${fin} de ${this.total()}`;
+  });
+  protected readonly alumnosPagina = computed(() => {
+    const inicio = (this.pagina() - 1) * TAMANO_PAGINA;
+    return this.alumnos()
+      .slice(inicio, inicio + TAMANO_PAGINA)
+      .map((alumno) => {
+        const detalle = this.detalles().get(alumno.id);
+        return detalle ? { ...alumno, ...detalle } : alumno;
+      });
+  });
 
   protected readonly tituloPanel = computed(() => `Alumnos (${this.alumnos().length})`);
   protected readonly tituloAccion = computed(() => {
@@ -94,9 +130,12 @@ export class ListaAlumnosPagina {
   async cargar(): Promise<void> {
     this.cargando.set(true);
     this.error.set(null);
+    this.detalles.set(new Map());
+    this.pagina.set(1);
     const valores = this.filtros.getRawValue();
     const filtro: FiltroEstudiantes = {};
     if (valores.matricula.trim()) filtro.matricula = valores.matricula.trim();
+    if (valores.nombres.trim()) filtro.nombres = valores.nombres.trim();
     if (valores.codigo_lector.trim()) filtro.codigo_lector = valores.codigo_lector.trim();
     if (valores.activo) filtro.activo = valores.activo === 'true';
 
@@ -115,32 +154,20 @@ export class ListaAlumnosPagina {
         becasPorEstudiante.set(beca.estudiante_id, actuales);
       }
       this.maxFaltas.set(periodo?.max_faltas ?? 6);
+      this.periodoActivoId = periodo?.id;
 
-      const vistas = await Promise.all(
-        lista.map(async (estudiante) => {
-          const [faltas, rostros] = await Promise.all([
-            this.seguro(
-              () =>
-                this.faltas.listar({
-                  estudiante_id: estudiante.id,
-                  periodo_id: periodo?.id,
-                }),
-              [] as FaltaOut[],
-            ),
-            this.seguro(() => this.rostros.porEstudiante(estudiante.id), [] as Rostro[]),
-          ]);
-          const becasAlumno = becasPorEstudiante.get(estudiante.id) ?? [];
-          const beca = becasAlumno.find((b) => b.estatus === 'activa') ?? becasAlumno[0];
-          return aAlumnoVista(estudiante, {
-            cafeteria: beca
-              ? (nombresCafeteria.get(beca.cafeteria_id) ?? `Cafetería ${beca.cafeteria_id}`)
-              : '—',
-            faltas: faltas.filter((f) => !f.anulada).length,
-            rostro: rostros.length > 0,
-          });
-        }),
-      );
+      const vistas = lista.map((estudiante) => {
+        const becasAlumno = becasPorEstudiante.get(estudiante.id) ?? [];
+        const beca = becasAlumno.find((b) => b.estatus === 'activa') ?? becasAlumno[0];
+        return aAlumnoVista(estudiante, {
+          cafeteria: beca
+            ? (nombresCafeteria.get(beca.cafeteria_id) ?? `Cafetería ${beca.cafeteria_id}`)
+            : '—',
+        });
+      });
       this.alumnos.set(vistas);
+      this.ajustarPagina();
+      await this.cargarDetallesPagina();
     } catch (e) {
       this.error.set(e instanceof ApiError ? e.detail : 'No se pudo cargar el directorio.');
     } finally {
@@ -149,8 +176,58 @@ export class ListaAlumnosPagina {
   }
 
   protected limpiar(): void {
-    this.filtros.reset({ matricula: '', codigo_lector: '', activo: '' });
+    this.filtros.reset({ matricula: '', nombres: '', codigo_lector: '', activo: '' });
     void this.cargar();
+  }
+
+  protected async cambiarPagina(destino: number): Promise<void> {
+    const pagina = Math.min(Math.max(1, destino), this.totalPaginas());
+    if (pagina === this.pagina()) return;
+    this.pagina.set(pagina);
+    await this.cargarDetallesPagina();
+  }
+
+  private ajustarPagina(): void {
+    if (this.pagina() > this.totalPaginas()) this.pagina.set(this.totalPaginas());
+  }
+
+  private async cargarDetallesPagina(): Promise<void> {
+    const cacheados = this.detalles();
+    const pendientes = this.alumnosPagina().filter((alumno) => !cacheados.has(alumno.id));
+    if (pendientes.length === 0) return;
+
+    this.cargandoDetalles.set(true);
+    try {
+      const cargados = await Promise.all(
+        pendientes.map(async (alumno) => {
+          const [faltas, rostros] = await Promise.all([
+            this.seguro(
+              () =>
+                this.faltas.listar({
+                  estudiante_id: alumno.id,
+                  periodo_id: this.periodoActivoId,
+                }),
+              [] as FaltaOut[],
+            ),
+            this.seguro(() => this.rostros.porEstudiante(alumno.id), [] as Rostro[]),
+          ]);
+          return {
+            id: alumno.id,
+            detalle: {
+              faltas: faltas.filter((f) => !f.anulada).length,
+              rostro: rostros.length > 0,
+            } satisfies DetalleAlumno,
+          };
+        }),
+      );
+      this.detalles.update((actuales) => {
+        const nuevos = new Map(actuales);
+        for (const { id, detalle } of cargados) nuevos.set(id, detalle);
+        return nuevos;
+      });
+    } finally {
+      this.cargandoDetalles.set(false);
+    }
   }
 
   protected abrirAccion(tipo: AccionTipo, alumno: AlumnoVista, evento: Event): void {
@@ -218,7 +295,7 @@ export class ListaAlumnosPagina {
   protected exportar(): void {
     const filas = [
       ['Matrícula', 'Nombre', 'Carrera', 'Cafetería', 'Estado', 'Faltas', 'Rostro'],
-      ...this.alumnos().map((a) => [
+      ...this.alumnosPagina().map((a) => [
         a.matricula,
         a.nombre,
         a.carrera,

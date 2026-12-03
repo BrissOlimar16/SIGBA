@@ -99,6 +99,9 @@
               <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.matricula }}</th>
               <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.contacto }}</th>
               <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.listaEspera.estatus }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">
+                {{ MENSAJES.listaEspera.cafeteriaDestino }}
+              </th>
               <th class="px-5 py-3 font-bold" scope="col"></th>
             </tr>
           </thead>
@@ -137,6 +140,33 @@
                   </div>
                 </td>
                 <td class="px-5 py-4">
+                  @if (entrada.estatus === 'esperando') {
+                    <div class="flex items-center gap-2">
+                      <select
+                        data-prueba="cafeteria-promover"
+                        class="h-9 rounded-md border border-borde-control bg-superficie px-2 text-xs"
+                        [value]="cafeteriaElegida(entrada) ?? ''"
+                        (change)="cambiarCafeteria(entrada, $event)"
+                        [attr.aria-label]="MENSAJES.listaEspera.cafeteriaDestino"
+                      >
+                        @for (cafeteria of cafeterias(); track cafeteria.id) {
+                          <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
+                        }
+                      </select>
+                      <app-boton
+                        variante="secundario"
+                        [attr.data-prueba]="'promover-' + entrada.id"
+                        [cargando]="promoviendo() === entrada.id"
+                        [deshabilitado]="promoviendo() !== null"
+                        (activar)="promover(entrada)"
+                        >{{ MENSAJES.listaEspera.promover }}</app-boton
+                      >
+                    </div>
+                  } @else {
+                    <span class="text-sm text-texto-suave">—</span>
+                  }
+                </td>
+                <td class="px-5 py-4">
                   <app-boton
                     variante="secundario"
                     [cargando]="actualizando() === entrada.id"
@@ -148,7 +178,7 @@
               </tr>
             } @empty {
               <tr>
-                <td class="px-5 py-10 text-center" colspan="6">
+                <td class="px-5 py-10 text-center" colspan="7">
                   <app-estado-vacio mensaje="No hay solicitudes en la lista de espera." />
                 </td>
               </tr>
