@@ -503,3 +503,317 @@ def test_tipos_servicio_expone_horas_para_terminal(client, superadmin):
         assert tipo["nombre"] in {"desayuno", "comida"}
         assert len(tipo["hora_inicio"]) == 5
         assert len(tipo["hora_fin"]) == 5
+
+
+def test_registro_sin_codigo_no_afirma_credencial(client, superadmin, db, contexto_registro):
+    headers = _headers(client, superadmin.username)
+    matricula, _ = _unicos()
+
+    respuesta = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula),
+    )
+
+    assert respuesta.status_code == 201, respuesta.text
+    mensaje = respuesta.json()["mensaje"].lower()
+    assert "sin credencial" in mensaje
+    assert "con credencial" not in mensaje
+    estudiante_id = respuesta.json()["estudiante"]["id"]
+    assert (
+        db.query(modelos.Credencial)
+        .filter(modelos.Credencial.estudiante_id == estudiante_id)
+        .count()
+        == 0
+    )
+
+
+def test_patch_no_permite_cambiar_matricula(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    otra_matricula, _ = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, codigo)
+
+    respuesta = client.patch(
+        f"/api/estudiantes/{estudiante_id}",
+        headers=headers,
+        json={"matricula": otra_matricula, "nombres": "Nombre actualizado"},
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["matricula"] == matricula
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    assert estudiante.matricula == matricula
+    assert estudiante.nombres == "Nombre actualizado"
+
+
+def test_baja_cancela_becas_ocupadas_y_libera_cupo(client, superadmin, db, contexto_registro):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    registro = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula, codigo),
+    )
+    assert registro.status_code == 201, registro.text
+    estudiante_id = registro.json()["estudiante"]["id"]
+    beca_activa_id = registro.json()["beca"]["id"]
+
+    sufijo = uuid4().hex[:8]
+    otro_periodo = modelos.Periodo(
+        nombre=f"Periodo baja {sufijo}",
+        fecha_inicio=date.today() - timedelta(days=1),
+        fecha_fin=date.today() + timedelta(days=30),
+    )
+    otra_cafeteria = modelos.Cafeteria(nombre=f"Cafetería baja {sufijo}")
+    db.add_all([otro_periodo, otra_cafeteria])
+    db.flush()
+    db.add(
+        modelos.PeriodoCafeteria(
+            periodo_id=otro_periodo.id,
+            cafeteria_id=otra_cafeteria.id,
+            cupo=1,
+        )
+    )
+    beca_pendiente = modelos.Beca(
+        estudiante_id=estudiante_id,
+        periodo_id=otro_periodo.id,
+        cafeteria_id=otra_cafeteria.id,
+        estatus=modelos.EstatusBeca.pendiente_baja,
+    )
+    db.add(beca_pendiente)
+    db.commit()
+
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja con becas"},
+    )
+    assert baja.status_code == 200, baja.text
+
+    for beca_id in (beca_activa_id, beca_pendiente.id):
+        beca = db.get(modelos.Beca, beca_id)
+        assert beca.estatus == modelos.EstatusBeca.cancelada
+        assert beca.fecha_cancelacion is not None
+        assert beca.motivo == "Baja con becas"
+
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    assert estudiante.activo is False
+    assert db.get(modelos.Estudiante, estudiante_id).matricula == matricula
+
+    nueva_matricula, nuevo_codigo = _unicos()
+    otro_estudiante_id = _crear_estudiante(client, headers, nueva_matricula, nuevo_codigo)
+    nueva_beca = client.post(
+        "/api/becas",
+        headers=headers,
+        json={
+            "estudiante_id": otro_estudiante_id,
+            "periodo_id": contexto_registro.periodo.id,
+            "cafeteria_id": contexto_registro.cafeteria.id,
+        },
+    )
+    assert nueva_beca.status_code == 201, nueva_beca.text
+
+
+def test_reactivacion_restaura_credencial_historica_valida(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, codigo)
+
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja temporal"},
+    )
+    assert baja.status_code == 200, baja.text
+    historica = (
+        db.query(modelos.Credencial)
+        .filter(modelos.Credencial.estudiante_id == estudiante_id)
+        .one()
+    )
+    assert historica.activa is False
+
+    reactivacion = client.post(f"/api/estudiantes/{estudiante_id}/reactivar", headers=headers)
+    assert reactivacion.status_code == 200, reactivacion.text
+    assert reactivacion.json()["activo"] is True
+    assert reactivacion.json()["codigo_lector"] == codigo
+
+    activas = (
+        db.query(modelos.Credencial)
+        .filter(
+            modelos.Credencial.estudiante_id == estudiante_id,
+            modelos.Credencial.activa.is_(True),
+        )
+        .all()
+    )
+    assert [credencial.codigo_lector for credencial in activas] == [codigo]
+    auditoria = (
+        db.query(modelos.Auditoria)
+        .filter(
+            modelos.Auditoria.entidad == "estudiantes",
+            modelos.Auditoria.entidad_id == estudiante_id,
+            modelos.Auditoria.accion == "reactivacion",
+        )
+        .one()
+    )
+    assert auditoria.detalle["credencial_restaurada"] is True
+
+
+def test_reactivacion_sin_credencial_no_falla(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, _ = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, None)
+
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja sin credencial"},
+    )
+    assert baja.status_code == 200, baja.text
+
+    reactivacion = client.post(f"/api/estudiantes/{estudiante_id}/reactivar", headers=headers)
+    assert reactivacion.status_code == 200, reactivacion.text
+    assert reactivacion.json()["activo"] is True
+    assert reactivacion.json()["codigo_lector"] is None
+    assert (
+        db.query(modelos.Credencial)
+        .filter(modelos.Credencial.estudiante_id == estudiante_id)
+        .count()
+        == 0
+    )
+
+
+def test_reactivacion_no_restaura_credencial_en_uso_por_otro(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, codigo)
+
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja compartida"},
+    )
+    assert baja.status_code == 200, baja.text
+
+    otra_matricula, _ = _unicos()
+    otro_id = _crear_estudiante(client, headers, otra_matricula, codigo)
+    assert db.get(modelos.Estudiante, otro_id).codigo_lector == codigo
+
+    reactivacion = client.post(f"/api/estudiantes/{estudiante_id}/reactivar", headers=headers)
+    assert reactivacion.status_code == 200, reactivacion.text
+    assert reactivacion.json()["codigo_lector"] is None
+    assert (
+        db.query(modelos.Credencial)
+        .filter(
+            modelos.Credencial.estudiante_id == estudiante_id,
+            modelos.Credencial.activa.is_(True),
+        )
+        .count()
+        == 0
+    )
+
+
+def test_registrar_credencial_a_inactivo_devuelve_409(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, codigo)
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja definitiva"},
+    )
+    assert baja.status_code == 200, baja.text
+
+    _, nuevo_codigo = _unicos()
+    respuesta = client.post(
+        f"/api/estudiantes/{estudiante_id}/credenciales",
+        headers=headers,
+        json={"codigo_lector": nuevo_codigo, "tipo": "credencial"},
+    )
+
+    assert respuesta.status_code == 409
+    assert "inactivo" in str(respuesta.json()["detail"]).lower()
+
+
+def test_registro_matricula_duplicada_devuelve_409(client, superadmin, contexto_registro):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    primera = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula, codigo),
+    )
+    assert primera.status_code == 201, primera.text
+
+    _, otro_codigo = _unicos()
+    duplicada = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula, otro_codigo),
+    )
+
+    assert duplicada.status_code == 409
+    assert "matrícula ya registrada" in str(duplicada.json()["detail"]).lower()
+
+
+def test_registro_rfid_duplicado_integridad_devuelve_409(
+    client, superadmin, db, contexto_registro, monkeypatch
+):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    primera = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, matricula, codigo),
+    )
+    assert primera.status_code == 201, primera.text
+
+    monkeypatch.setattr(estudiantes_rutas, "_validar_codigo_lector", lambda *args, **kwargs: None)
+    otra_matricula, _ = _unicos()
+    duplicada = client.post(
+        "/api/estudiantes/registro",
+        headers=headers,
+        json=_cuerpo_registro(contexto_registro, otra_matricula, codigo),
+    )
+
+    assert duplicada.status_code == 409
+    assert "rfid" in str(duplicada.json()["detail"]).lower()
+    assert (
+        db.query(modelos.Estudiante)
+        .filter(modelos.Estudiante.matricula == otra_matricula)
+        .first()
+        is None
+    )
+
+
+def test_registrar_credencial_duplicada_integridad_devuelve_409(client, superadmin, db):
+    headers = _headers(client, superadmin.username)
+    matricula, codigo = _unicos()
+    estudiante_id = _crear_estudiante(client, headers, matricula, codigo)
+    baja = client.post(
+        f"/api/estudiantes/{estudiante_id}/baja",
+        headers=headers,
+        json={"motivo": "Baja con credencial activa residual"},
+    )
+    assert baja.status_code == 200, baja.text
+
+    db.add(
+        modelos.Credencial(
+            estudiante_id=estudiante_id,
+            codigo_lector=codigo,
+            tipo=modelos.TipoCredencial.credencial,
+            activa=True,
+        )
+    )
+    db.commit()
+
+    otra_matricula, _ = _unicos()
+    otro_id = _crear_estudiante(client, headers, otra_matricula, None)
+    respuesta = client.post(
+        f"/api/estudiantes/{otro_id}/credenciales",
+        headers=headers,
+        json={"codigo_lector": codigo, "tipo": "credencial"},
+    )
+
+    assert respuesta.status_code == 409
+    assert "rfid" in str(respuesta.json()["detail"]).lower()

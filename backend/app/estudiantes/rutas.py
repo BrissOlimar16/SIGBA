@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import modelos
@@ -11,7 +12,9 @@ from app.database import get_db
 from app.dependencias import require_roles
 from app.esquemas import (
     BajaRequest,
+    BecaAsignarCreate,
     BecaCreate,
+    BecaOut,
     ConsentimientoCreate,
     ConsentimientoOut,
     CredencialCreate,
@@ -51,6 +54,17 @@ def _audit_universidad(db: Session, usuario_id: int, accion: str, detalle: dict)
             detalle=detalle,
         )
     )
+
+
+def _conflicto_integridad(exc: IntegrityError, entidad: str) -> HTTPException:
+    detalle = str(exc.orig).lower()
+    if "matricula" in detalle or "uq_estudiantes_matricula" in detalle:
+        mensaje = "Matrícula ya registrada. Reportar a Servicios Escolares."
+    elif "codigo_lector" in detalle:
+        mensaje = "RFID ya asignado a otra credencial. Reportar a Servicios Escolares."
+    else:
+        mensaje = f"No se pudo guardar {entidad}. Verifica los datos e inténtalo de nuevo."
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=mensaje)
 
 
 def _borrar_rostros(db: Session, usuario_id: int, estudiante_id: int, motivo: str) -> None:
@@ -173,7 +187,13 @@ def _activar_credencial(
     estudiante: modelos.Estudiante,
     datos: CredencialCreate,
 ) -> None:
-    _validar_codigo_lector(db, datos.codigo_lector, estudiante.id)
+    codigo = datos.codigo_lector
+    if len(codigo) != 10 or not codigo.isdigit():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Código de lector inválido. Debe tener 10 dígitos.",
+        )
+    _validar_codigo_lector(db, codigo, estudiante.id)
     db.query(modelos.Credencial).filter(
         modelos.Credencial.estudiante_id == estudiante.id,
         modelos.Credencial.activa.is_(True),
@@ -187,11 +207,75 @@ def _activar_credencial(
     db.add(
         modelos.Credencial(
             estudiante_id=estudiante.id,
-            codigo_lector=datos.codigo_lector,
+            codigo_lector=codigo,
             tipo=datos.tipo,
         )
     )
-    estudiante.codigo_lector = datos.codigo_lector
+    estudiante.codigo_lector = codigo
+
+
+def _credencial_historica_valida(
+    db: Session, estudiante: modelos.Estudiante
+) -> modelos.Credencial | None:
+    candidatas = (
+        db.query(modelos.Credencial)
+        .filter(
+            modelos.Credencial.estudiante_id == estudiante.id,
+            modelos.Credencial.activa.is_(False),
+            modelos.Credencial.codigo_lector.is_not(None),
+        )
+        .order_by(modelos.Credencial.id.desc())
+        .all()
+    )
+    for credencial in candidatas:
+        codigo = credencial.codigo_lector
+        if codigo is None or len(codigo) != 10 or not codigo.isdigit():
+            continue
+        duplicada = (
+            db.query(modelos.Estudiante)
+            .filter(
+                modelos.Estudiante.codigo_lector == codigo,
+                modelos.Estudiante.activo.is_(True),
+                modelos.Estudiante.id != estudiante.id,
+            )
+            .first()
+        )
+        if duplicada is not None:
+            continue
+        usada = (
+            db.query(modelos.Credencial)
+            .filter(
+                modelos.Credencial.codigo_lector == codigo,
+                modelos.Credencial.activa.is_(True),
+                modelos.Credencial.estudiante_id != estudiante.id,
+            )
+            .first()
+        )
+        if usada is not None:
+            continue
+        return credencial
+    return None
+
+
+def _reactivar_credencial_historica(db: Session, estudiante: modelos.Estudiante) -> bool:
+    candidata = _credencial_historica_valida(db, estudiante)
+    if candidata is None or candidata.codigo_lector is None:
+        return False
+    db.query(modelos.Credencial).filter(
+        modelos.Credencial.estudiante_id == estudiante.id,
+        modelos.Credencial.activa.is_(True),
+        modelos.Credencial.id != candidata.id,
+    ).update(
+        {
+            modelos.Credencial.activa: False,
+            modelos.Credencial.desactivada_en: datetime.now(UTC),
+        },
+        synchronize_session=False,
+    )
+    candidata.activa = True
+    candidata.desactivada_en = None
+    estudiante.codigo_lector = candidata.codigo_lector
+    return True
 
 
 @router.get("/resolver-credencial", response_model=ResolverCredencialOut)
@@ -367,52 +451,70 @@ def registrar_estudiante(
         origen=OrigenRegistro.externo if externo is not None else OrigenRegistro.manual,
         verificado_externo=externo is not None,
     )
-    db.add(estudiante)
-    db.flush()
-
-    if datos.codigo_lector:
-        db.add(
-            modelos.Credencial(
-                estudiante_id=estudiante.id,
-                codigo_lector=datos.codigo_lector,
-                tipo=TipoCredencial.credencial,
-            )
-        )
-
-    beca = None
-    lista_espera_id = None
-    mensaje = "Alumno registrado con credencial."
     try:
-        beca = becas_servicio.crear_beca(
+        db.add(estudiante)
+        db.flush()
+
+        if datos.codigo_lector:
+            db.add(
+                modelos.Credencial(
+                    estudiante_id=estudiante.id,
+                    codigo_lector=datos.codigo_lector,
+                    tipo=TipoCredencial.credencial,
+                )
+            )
+
+        beca = None
+        lista_espera_id = None
+        mensaje = (
+            "Alumno registrado con credencial."
+            if datos.codigo_lector
+            else "Alumno registrado sin credencial."
+        )
+        try:
+            beca = becas_servicio.crear_beca(
+                db,
+                usuario.id,
+                BecaCreate(
+                    estudiante_id=estudiante.id,
+                    periodo_id=datos.periodo_id,
+                    cafeteria_id=datos.cafeteria_id,
+                ),
+            )
+            mensaje = (
+                "Alumno registrado con credencial y beca asignada."
+                if datos.codigo_lector
+                else "Alumno registrado sin credencial y con beca asignada."
+            )
+        except becas_servicio.CupoLleno as exc:
+            lista_espera_id = exc.lista_espera_id
+            mensaje = (
+                "Alumno registrado con credencial. Sin cupo: quedó en lista de espera."
+                if datos.codigo_lector
+                else "Alumno registrado sin credencial. Sin cupo: quedó en lista de espera."
+            )
+
+        _audit(
             db,
             usuario.id,
-            BecaCreate(
-                estudiante_id=estudiante.id,
-                periodo_id=datos.periodo_id,
-                cafeteria_id=datos.cafeteria_id,
-            ),
+            "registro_rfid" if datos.verificado_externo else "alta",
+            estudiante.id,
+            {
+                "matricula": estudiante.matricula,
+                "codigo_lector": datos.codigo_lector,
+                "verificado_externo": datos.verificado_externo,
+                "beca_id": beca.id if beca is not None else None,
+                "lista_espera_id": lista_espera_id,
+            },
         )
-        mensaje = "Alumno registrado y beca asignada."
-    except becas_servicio.CupoLleno as exc:
-        lista_espera_id = exc.lista_espera_id
-        mensaje = "Alumno registrado. Sin cupo: quedó en lista de espera."
+        db.commit()
+        estudiante_id = estudiante.id
+    except IntegrityError as exc:
+        db.rollback()
+        raise _conflicto_integridad(exc, "el alumno") from exc
 
-    _audit(
-        db,
-        usuario.id,
-        "registro_rfid" if datos.verificado_externo else "alta",
-        estudiante.id,
-        {
-            "matricula": estudiante.matricula,
-            "codigo_lector": datos.codigo_lector,
-            "verificado_externo": datos.verificado_externo,
-            "beca_id": beca.id if beca is not None else None,
-            "lista_espera_id": lista_espera_id,
-        },
-    )
-    db.commit()
     return RegistroEstudianteOut(
-        estudiante=estudiante,
+        estudiante=db.get(modelos.Estudiante, estudiante_id),
         beca=beca,
         lista_espera_id=lista_espera_id,
         mensaje=mensaje,
@@ -442,20 +544,25 @@ def crear_estudiante(
         codigo_lector=datos.codigo_lector,
         origen=OrigenRegistro.manual,
     )
-    db.add(estudiante)
-    db.flush()
+    try:
+        db.add(estudiante)
+        db.flush()
 
-    if datos.codigo_lector:
-        db.add(
-            modelos.Credencial(
-                estudiante_id=estudiante.id,
-                codigo_lector=datos.codigo_lector,
-                tipo=TipoCredencial.ficha,
+        if datos.codigo_lector:
+            db.add(
+                modelos.Credencial(
+                    estudiante_id=estudiante.id,
+                    codigo_lector=datos.codigo_lector,
+                    tipo=TipoCredencial.ficha,
+                )
             )
-        )
-    _audit(db, usuario.id, "alta", estudiante.id, {"matricula": estudiante.matricula})
-    db.commit()
-    return estudiante
+        _audit(db, usuario.id, "alta", estudiante.id, {"matricula": estudiante.matricula})
+        db.commit()
+        estudiante_id = estudiante.id
+    except IntegrityError as exc:
+        db.rollback()
+        raise _conflicto_integridad(exc, "el alumno") from exc
+    return db.get(modelos.Estudiante, estudiante_id)
 
 
 @router.post("/importar", response_model=EstudianteOut)
@@ -524,15 +631,23 @@ def actualizar_estudiante(
     for campo, valor in cambios.items():
         setattr(estudiante, campo, valor)
     credenciales_desactivadas = 0
+    becas_canceladas = 0
     if cambios.get("activo") is False:
         _borrar_rostros(db, usuario.id, estudiante_id, "baja por edición")
+        becas_canceladas = becas_servicio.cancelar_becas_estudiante(
+            db, usuario.id, estudiante_id, "Baja por edición"
+        )
         credenciales_desactivadas = _desactivar_credenciales(db, estudiante)
     _audit(
         db,
         usuario.id,
         "edicion",
         estudiante.id,
-        {"campos": sorted(cambios), "credenciales_desactivadas": credenciales_desactivadas},
+        {
+            "campos": sorted(cambios),
+            "credenciales_desactivadas": credenciales_desactivadas,
+            "becas_canceladas": becas_canceladas,
+        },
     )
     db.commit()
     return estudiante
@@ -549,6 +664,9 @@ def dar_baja_estudiante(
     if estudiante is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
 
+    becas_canceladas = becas_servicio.cancelar_becas_estudiante(
+        db, usuario.id, estudiante_id, datos.motivo
+    )
     estudiante.activo = False
     _borrar_rostros(db, usuario.id, estudiante_id, datos.motivo)
     credenciales_desactivadas = _desactivar_credenciales(db, estudiante)
@@ -557,7 +675,11 @@ def dar_baja_estudiante(
         usuario.id,
         "baja",
         estudiante.id,
-        {"motivo": datos.motivo, "credenciales_desactivadas": credenciales_desactivadas},
+        {
+            "motivo": datos.motivo,
+            "credenciales_desactivadas": credenciales_desactivadas,
+            "becas_canceladas": becas_canceladas,
+        },
     )
     db.commit()
     return estudiante
@@ -574,9 +696,41 @@ def reactivar_estudiante(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
 
     estudiante.activo = True
-    _audit(db, usuario.id, "reactivacion", estudiante.id, {})
+    credencial_restaurada = _reactivar_credencial_historica(db, estudiante)
+    _audit(
+        db,
+        usuario.id,
+        "reactivacion",
+        estudiante.id,
+        {"credencial_restaurada": credencial_restaurada},
+    )
     db.commit()
     return estudiante
+
+
+@router.post("/{estudiante_id}/beca", response_model=BecaOut, status_code=status.HTTP_201_CREATED)
+def asignar_beca_estudiante(
+    estudiante_id: int,
+    datos: BecaAsignarCreate,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> modelos.Beca:
+    estudiante = db.get(modelos.Estudiante, estudiante_id)
+    if estudiante is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+    try:
+        beca = becas_servicio.reasignar_beca(
+            db,
+            usuario.id,
+            estudiante_id,
+            datos.periodo_id,
+            datos.cafeteria_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return db.get(modelos.Beca, beca.id)
 
 
 @router.post("/{estudiante_id}/credenciales", response_model=EstudianteOut)
@@ -589,17 +743,27 @@ def registrar_credencial(
     estudiante = db.get(modelos.Estudiante, estudiante_id)
     if estudiante is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no encontrado")
+    if not estudiante.activo:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El estudiante está inactivo. Reactívalo antes de registrar una credencial.",
+        )
 
-    _activar_credencial(db, estudiante, datos)
-    _audit(
-        db,
-        usuario.id,
-        "credencial",
-        estudiante.id,
-        {"codigo_lector": datos.codigo_lector, "tipo": datos.tipo.value},
-    )
-    db.commit()
-    return estudiante
+    try:
+        _activar_credencial(db, estudiante, datos)
+        _audit(
+            db,
+            usuario.id,
+            "credencial",
+            estudiante.id,
+            {"codigo_lector": datos.codigo_lector, "tipo": datos.tipo.value},
+        )
+        db.commit()
+        estudiante_id = estudiante.id
+    except IntegrityError as exc:
+        db.rollback()
+        raise _conflicto_integridad(exc, "la credencial") from exc
+    return db.get(modelos.Estudiante, estudiante_id)
 
 
 @router.post("/{estudiante_id}/consentimiento", response_model=ConsentimientoOut)

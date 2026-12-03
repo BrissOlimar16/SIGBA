@@ -128,6 +128,19 @@ class BecaCreate(BaseModel):
     estatus: EstatusBeca = EstatusBeca.activa
 
 
+class BecaAsignarCreate(BaseModel):
+    periodo_id: int
+    cafeteria_id: int
+
+
+class BecaCancelarCreate(BaseModel):
+    motivo: str = Field(min_length=1, max_length=300)
+
+
+class PromoverListaEsperaCreate(BaseModel):
+    cafeteria_id: int
+
+
 class CafeteriaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

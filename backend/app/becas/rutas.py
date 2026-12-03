@@ -6,11 +6,13 @@ from app.becas import servicio
 from app.database import get_db
 from app.dependencias import require_roles
 from app.esquemas import (
+    BecaCancelarCreate,
     BecaCreate,
     BecaOut,
     ListaEsperaCreate,
     ListaEsperaOut,
     ListaEsperaUpdate,
+    PromoverListaEsperaCreate,
 )
 from app.modelos import EstatusBeca, EstatusLista, Rol
 
@@ -44,6 +46,38 @@ def crear_beca(
         ) from exc
     db.commit()
     return beca
+
+
+@router.post("/becas/{beca_id}/cancelar", response_model=BecaOut)
+def cancelar_beca(
+    beca_id: int,
+    datos: BecaCancelarCreate,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> modelos.Beca:
+    try:
+        beca = servicio.cancelar_beca(db, usuario.id, beca_id, datos.motivo)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return db.get(modelos.Beca, beca.id)
+
+
+@router.post("/lista-espera/{entrada_id}/promover", response_model=BecaOut, status_code=status.HTTP_201_CREATED)
+def promover_lista_espera(
+    entrada_id: int,
+    datos: PromoverListaEsperaCreate,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> modelos.Beca:
+    try:
+        beca, _ = servicio.promover_lista_espera(db, usuario.id, entrada_id, datos.cafeteria_id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return db.get(modelos.Beca, beca.id)
 
 
 @router.get("/becas", response_model=list[BecaOut])
