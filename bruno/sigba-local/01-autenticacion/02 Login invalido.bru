@@ -1,0 +1,24 @@
+meta {
+  name: Login invalido
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/auth/login
+  body: json
+}
+
+body:json {
+  {
+    "username": "{{username}}",
+    "password": "contraseña-incorrecta"
+  }
+}
+
+tests {
+  test("Credenciales incorrectas devuelven 401", function() {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().detail).to.equal("Credenciales inválidas");
+  });
+}

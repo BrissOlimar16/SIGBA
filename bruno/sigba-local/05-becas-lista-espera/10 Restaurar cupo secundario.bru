@@ -1,0 +1,30 @@
+meta {
+  name: Restaurar cupo secundario
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{baseUrl}}/api/periodos/{{periodoId}}/cafeterias/{{cafeteriaId2}}/cupo
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "cupo": 200
+  }
+}
+
+tests {
+  test("Restaurar cupo secundario devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("El cupo vuelve a 200", function() {
+    expect(res.getBody().cupo).to.equal(200);
+  });
+}

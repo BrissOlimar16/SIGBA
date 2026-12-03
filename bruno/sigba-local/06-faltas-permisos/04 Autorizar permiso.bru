@@ -1,0 +1,26 @@
+meta {
+  name: Autorizar permiso
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/permisos/{{permisoId}}/autorizar
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Autorizar permiso devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("El permiso queda autorizado", function() {
+    const body = res.getBody();
+    expect(body.estatus).to.equal("autorizado");
+    expect(body.autorizado_por).not.to.equal(null);
+    expect(body.autorizado_at).not.to.equal(null);
+  });
+}

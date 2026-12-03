@@ -1,0 +1,29 @@
+meta {
+  name: Beca con id inexistente
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/becas
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "estudiante_id": 999999,
+    "periodo_id": {{periodoId}},
+    "cafeteria_id": {{cafeteriaId}}
+  }
+}
+
+tests {
+  test("Id inexistente devuelve 404", function() {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody().detail).to.equal("Estudiante no encontrado");
+  });
+}
