@@ -11,8 +11,6 @@
 	}
 
 	handle {
-		root * /usr/share/caddy
-		try_files {path} /index.html
-		file_server
+		respond "Beca Alimentaria API" 200
 	}
 }

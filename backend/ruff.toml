@@ -1,4 +1,0 @@
-target-version = "py312"
-
-[lint]
-ignore = ["B008", "BLE001"]
