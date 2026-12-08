@@ -1,0 +1,33 @@
+meta {
+  name: Enrolar rostro
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/facial/enroll
+  body: multipart-form
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:multipart-form {
+  estudiante_id: {{estudianteAId}}
+  imagenes: @file({{fotoEnroll1}})
+  imagenes: @file({{fotoEnroll2}})
+  imagenes: @file({{fotoEnroll3}})
+}
+
+tests {
+  test("Enrolamiento devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Guarda una versión de modelo", function() {
+    const body = res.getBody();
+    expect(body.version_modelo).to.be.a("string");
+    expect(body.registros).to.equal(1);
+  });
+}

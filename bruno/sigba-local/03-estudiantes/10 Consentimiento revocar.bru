@@ -1,0 +1,37 @@
+meta {
+  name: Revocar consentimiento
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/estudiantes/{{estudianteAId}}/consentimiento
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "aceptado": false,
+    "version_politica": "v1"
+  }
+}
+
+tests {
+  test("Revocar consentimiento devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Queda revocado sin fecha de aceptacion", function() {
+    const body = res.getBody();
+    expect(body.aceptado).to.equal(false);
+    expect(body.fecha_aceptacion).to.equal(null);
+  });
+
+  test("No se crea otro registro", function() {
+    expect(res.getBody().id).to.equal(Number(bru.getVar("consentimientoId")));
+  });
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Cambiar credencial
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/estudiantes/{{estudianteAId}}/credenciales
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "codigo_lector": "{{codeA2}}",
+    "tipo": "credencial"
+  }
+}
+
+tests {
+  test("Cambio de credencial devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("El estudiante queda con el nuevo codigo", function() {
+    expect(res.getBody().codigo_lector).to.equal(bru.getVar("codeA2"));
+  });
+}

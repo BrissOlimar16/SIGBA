@@ -1,0 +1,16 @@
+meta {
+  name: Endpoint protegido sin token
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/periodos
+}
+
+tests {
+  test("Sin token devuelve 401", function() {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().detail).to.equal("No autenticado");
+  });
+}

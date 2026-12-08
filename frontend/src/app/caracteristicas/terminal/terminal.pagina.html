@@ -1,0 +1,377 @@
+<div
+  [class]="clasesPantalla()"
+  [class.sobre-oscuro]="!esEspera()"
+  [attr.data-estado]="estado()"
+  role="application"
+  aria-label="Terminal de cafetería"
+>
+  <header
+    class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-8"
+    [class.border-borde]="esEspera()"
+    [class.bg-superficie]="esEspera()"
+    [class.border-white/20]="!esEspera()"
+    [class.bg-black/5]="!esEspera()"
+  >
+    <div class="flex items-center gap-3">
+      <div
+        class="grid size-10 shrink-0 place-items-center rounded-lg"
+        [class.bg-primario]="esEspera()"
+        [class.text-white]="esEspera()"
+        [class.bg-white/15]="!esEspera()"
+      >
+        <app-icono nombre="utensilios" [tamano]="21" />
+      </div>
+      <div class="min-w-0">
+        <p class="font-bold">
+          {{ MENSAJES.sistema }}
+          <span class="font-normal opacity-60">/ {{ MENSAJES.terminal.subtitulo }}</span>
+        </p>
+        <p class="truncate text-xs opacity-70">{{ MENSAJES.universidad }}</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+      <span class="flex items-center gap-2 text-sm">
+        <span
+          class="size-2 rounded-full"
+          [class.bg-white]="estado() === 'sin-conexion'"
+          [class.bg-exito]="estado() !== 'sin-conexion'"
+        ></span>
+        <span class="hidden sm:inline">{{
+          estado() === 'sin-conexion' ? 'Sin conexión' : nombreCafeteria() + ' · En línea'
+        }}</span>
+      </span>
+      <time class="text-lg font-semibold tabular-nums">{{ MENSAJES.terminal.reloj }}</time>
+      <button
+        type="button"
+        [class]="clasesControl()"
+        [attr.aria-pressed]="camaraActiva()"
+        [attr.aria-label]="camaraActiva() ? MENSAJES.camara.detener : MENSAJES.camara.activar"
+        (click)="alternarCamara()"
+      >
+        <app-icono nombre="camara" [tamano]="15" />
+        <span class="hidden sm:inline">{{
+          camaraActiva() ? MENSAJES.camara.detener : MENSAJES.camara.activar
+        }}</span>
+      </button>
+      <button
+        type="button"
+        [class]="clasesControl()"
+        [attr.aria-pressed]="sonidos.silenciado()"
+        [attr.aria-label]="
+          sonidos.silenciado() ? MENSAJES.terminal.sonidoActivar : MENSAJES.terminal.sonidoSilenciar
+        "
+        (click)="sonidos.alternarSilencio()"
+      >
+        <app-icono [nombre]="sonidos.silenciado() ? 'campana' : 'correcto'" [tamano]="15" />
+        <span class="hidden sm:inline">{{
+          sonidos.silenciado() ? MENSAJES.terminal.sonidoActivar : MENSAJES.terminal.sonidoSilenciar
+        }}</span>
+      </button>
+      @if (auth.enabled()) {
+        <button
+          type="button"
+          [class]="clasesControl()"
+          [attr.aria-label]="MENSAJES.cerrarSesion"
+          (click)="cerrarSesion()"
+        >
+          <app-icono nombre="salir" [tamano]="15" />
+          <span class="hidden sm:inline">{{ MENSAJES.cerrarSesion }}</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (esEspera()) {
+    <main class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-4 sm:p-10">
+      <div class="w-full max-w-3xl text-center">
+        <div
+          class="mx-auto mb-6 flex w-full flex-col items-center justify-between gap-3 rounded-xl border border-borde bg-superficie p-3 text-left sm:flex-row"
+        >
+          @if (esCafeteria()) {
+            <div
+              class="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold text-texto"
+              data-prueba="resumen-operador"
+            >
+              <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
+                {{ MENSAJES.terminal.turno }}
+              </span>
+              <span>{{ nombreTurno() }}</span>
+              <span class="text-texto-suave">·</span>
+              <span>{{ nombreCafeteria() }}</span>
+            </div>
+          } @else {
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
+                {{ MENSAJES.terminal.turno }}
+              </span>
+              <div
+                class="inline-flex rounded-lg border border-borde-control p-0.5"
+                role="group"
+                [attr.aria-label]="MENSAJES.terminal.seleccionarTurno"
+                data-prueba="selector-turno"
+              >
+                <button
+                  type="button"
+                  class="min-h-9 rounded-md px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-fondo"
+                  [class.bg-primario]="turno() === 1"
+                  [class.text-white]="turno() === 1"
+                  [attr.aria-pressed]="turno() === 1"
+                  (click)="seleccionarTurno(1)"
+                >
+                  {{ MENSAJES.terminal.desayuno }}
+                </button>
+                <button
+                  type="button"
+                  class="min-h-9 rounded-md px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-fondo"
+                  [class.bg-primario]="turno() === 2"
+                  [class.text-white]="turno() === 2"
+                  [attr.aria-pressed]="turno() === 2"
+                  (click)="seleccionarTurno(2)"
+                >
+                  {{ MENSAJES.terminal.comida }}
+                </button>
+              </div>
+            </div>
+            <label class="flex w-full items-center justify-between gap-2 text-sm sm:w-auto">
+              <span class="text-xs font-semibold uppercase tracking-wide text-texto-suave">
+                {{ MENSAJES.becas.cafeteria }}
+              </span>
+              <select
+                class="min-h-9 rounded-lg border border-borde-control bg-superficie px-2 text-sm font-semibold text-texto outline-none focus:border-primario"
+                [value]="cafeteriaId() ?? ''"
+                (change)="cambiarCafeteria($event)"
+                data-prueba="selector-cafeteria"
+              >
+                @for (cafeteria of cafeterias(); track cafeteria.id) {
+                  <option [value]="cafeteria.id">{{ cafeteria.nombre }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        <div
+          class="mx-auto mb-6 grid size-20 place-items-center rounded-[28px] bg-primario-tinte text-primario sm:mb-7 sm:size-24"
+        >
+          <app-icono nombre="credencial" [tamano]="48" />
+        </div>
+        <h1
+          class="text-[clamp(2.25rem,8vw,5rem)] font-bold leading-tight tracking-tight text-texto"
+        >
+          {{ resultado().titulo }}
+        </h1>
+        <p class="mt-4 text-base text-texto-suave sm:text-lg">{{ resultado().mensaje }}</p>
+        <form
+          class="mx-auto mt-8 flex max-w-xl flex-col gap-3 sm:mt-9 sm:flex-row"
+          (submit)="procesar($event)"
+        >
+          <input
+            #entradaCodigo
+            class="h-14 min-w-0 flex-1 rounded-xl border-2 border-borde-control bg-superficie px-4 text-center text-lg tracking-widest text-texto outline-none focus:border-primario sm:px-5 sm:text-xl"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="10"
+            [attr.aria-label]="MENSAJES.registro.codigoCredencial"
+            [attr.aria-describedby]="'codigo-terminal-ayuda'"
+            [placeholder]="MENSAJES.registro.codigoCredencial"
+            [value]="codigo()"
+            (input)="actualizarCodigo($event)"
+            (keydown)="alTeclear($event)"
+          />
+          <app-boton tipo="submit" clase="h-14 px-7">
+            {{ MENSAJES.terminal.continuar }}
+            <app-icono nombre="flecha-derecha" [tamano]="18" />
+          </app-boton>
+        </form>
+        <p id="codigo-terminal-ayuda" class="mt-3 text-sm text-texto-suave">
+          {{ MENSAJES.terminal.ayuda }}
+        </p>
+        @if (errorResolucion()) {
+          <p
+            class="mt-2 text-sm font-semibold text-error-texto"
+            role="alert"
+            data-prueba="error-resolucion"
+          >
+            {{ errorResolucion() }}
+          </p>
+        }
+        @if (credencial(); as estudiante) {
+          <div
+            class="mx-auto mt-4 w-full max-w-xl rounded-xl border border-primario bg-primario-tinte p-4 text-left"
+            role="status"
+            data-prueba="confirmacion"
+          >
+            <p class="text-xs uppercase tracking-wide text-texto-suave">
+              {{ MENSAJES.terminal.confirmaTitulo }}
+            </p>
+            <p class="mt-1 text-lg font-bold text-texto">{{ estudiante.nombre_completo }}</p>
+            <p class="text-sm text-texto-suave">
+              {{ estudiante.matricula }} · {{ nombreTurno() }} ·
+              {{ estudiante.cafeteria_nombre ?? nombreCafeteria() }}
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <app-boton
+                [cargando]="registrando()"
+                [deshabilitado]="registrando()"
+                (activar)="confirmar()"
+                >{{ MENSAJES.terminal.confirmarRegistro }}</app-boton
+              >
+              <app-boton variante="secundario" (activar)="cancelar()">{{
+                MENSAJES.terminal.cancelar
+              }}</app-boton>
+            </div>
+            @if (contingencia()) {
+              <div class="mt-4" data-prueba="contingencia">
+                <label for="motivo-contingencia" class="text-sm font-semibold text-texto">{{
+                  MENSAJES.terminal.contingenciaMotivo
+                }}</label>
+                <textarea
+                  id="motivo-contingencia"
+                  rows="2"
+                  class="mt-1 w-full rounded-lg border border-borde-control bg-superficie p-2 text-sm text-texto outline-none focus:border-primario"
+                  [value]="motivo()"
+                  (input)="actualizarMotivo($event)"
+                ></textarea>
+                <app-boton
+                  class="mt-2"
+                  [cargando]="registrando()"
+                  [deshabilitado]="registrando()"
+                  (activar)="registrarContingencia()"
+                  >{{ MENSAJES.terminal.registrarContingencia }}</app-boton
+                >
+              </div>
+            }
+          </div>
+        }
+        <div
+          class="mx-auto mt-4 w-full max-w-xs overflow-hidden rounded-xl border border-borde bg-superficie"
+          [class.hidden]="camara.estado() === 'inactiva'"
+        >
+          <div class="relative">
+            <video
+              #video
+              autoplay
+              muted
+              playsinline
+              class="aspect-[4/3] w-full object-cover"
+              [attr.aria-label]="MENSAJES.enrolamiento.vistaCamara"
+            ></video>
+            @if (!camaraActiva()) {
+              <div class="absolute inset-0 grid place-items-center bg-black/40 text-white">
+                <app-icono nombre="camara" [tamano]="32" />
+              </div>
+            }
+          </div>
+          <p class="p-2 text-xs text-texto-suave" role="status" aria-live="polite">
+            {{ textoCamara() }}
+          </p>
+          @if (requiereReanudar()) {
+            <button
+              type="button"
+              class="mb-2 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-borde-control bg-superficie px-3 text-xs font-semibold text-texto-suave hover:bg-fondo"
+              (click)="reanudarCamara()"
+            >
+              <app-icono nombre="repetir" [tamano]="14" />{{ MENSAJES.camara.reanudar }}
+            </button>
+          }
+        </div>
+        <div
+          class="mx-auto mt-4 flex max-w-xl flex-col items-center gap-2"
+          data-prueba="estado-facial"
+        >
+          <p
+            class="inline-flex items-center gap-2 rounded-full border border-borde bg-superficie px-3 py-1.5 text-xs font-semibold text-texto-suave"
+            role="status"
+            aria-live="polite"
+          >
+            <app-icono [nombre]="iconoFacial()" [tamano]="14" />{{ textoFacial() }}
+          </p>
+          @if (modoDemo()) {
+            <p
+              class="rounded-full bg-advertencia-tinte px-3 py-1 text-xs font-semibold text-advertencia-texto"
+              data-prueba="modo-demo"
+            >
+              {{ MENSAJES.facial.modoDemo }}
+            </p>
+          }
+          @if (latenciaMs() !== null) {
+            <p class="text-xs text-texto-suave" data-prueba="latencia">
+              {{ MENSAJES.facial.latencia }}: {{ latenciaMs() }} ms ·
+              {{ cumpleUmbral() ? MENSAJES.facial.cumple : MENSAJES.facial.excede }}
+              {{ umbralLatenciaMs() }} ms
+            </p>
+          }
+        </div>
+        <p class="mt-8 text-sm font-semibold text-texto-suave">
+          {{ MENSAJES.terminal.turnoActual }}: {{ nombreTurno() }} · {{ nombreCafeteria() }}
+        </p>
+        <div class="mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
+          <app-boton variante="secundario" (activar)="forzar('aprobado')">{{
+            MENSAJES.terminal.verAprobado
+          }}</app-boton>
+          <app-boton variante="secundario" (activar)="forzar('aviso')">{{
+            MENSAJES.terminal.verAviso
+          }}</app-boton>
+          <app-boton variante="secundario" (activar)="forzar('rechazo')">{{
+            MENSAJES.terminal.verRechazo
+          }}</app-boton>
+          <app-boton variante="secundario" (activar)="forzar('sin-conexion')">{{
+            MENSAJES.terminal.sinConexionBoton
+          }}</app-boton>
+        </div>
+        <a routerLink="/admin/inicio" class="mt-6 inline-block text-sm font-semibold underline">{{
+          MENSAJES.volverEspera
+        }}</a>
+      </div>
+    </main>
+  } @else {
+    <main
+      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto p-4 text-center sm:p-10"
+      aria-live="assertive"
+    >
+      <div
+        class="size-24 text-white sm:size-36 lg:size-44 motion-safe:animate-pulse"
+        [class.text-texto]="estado() === 'aviso'"
+      >
+        <app-icono [nombre]="resultado().icono" [llenar]="true" />
+      </div>
+      <p
+        class="inline-flex items-center gap-2 rounded-full border border-current px-4 py-2 text-sm font-semibold"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="size-2 rounded-full bg-current"></span>{{ etiquetaEstado() }}
+      </p>
+      @if (estadoFacial() !== 'omitido') {
+        <p
+          class="inline-flex items-center gap-2 rounded-full border border-current px-3 py-1.5 text-sm font-semibold"
+          role="status"
+          aria-live="polite"
+          data-prueba="estado-facial-resultado"
+        >
+          <app-icono [nombre]="iconoFacial()" [tamano]="15" />{{ textoFacial() }}
+        </p>
+      }
+      @if (modoDemo()) {
+        <p class="text-sm font-semibold underline" data-prueba="modo-demo">
+          {{ MENSAJES.facial.modoDemo }}
+        </p>
+      }
+      <h1 class="max-w-5xl text-[clamp(2rem,8vw,5rem)] font-bold leading-tight">
+        {{ resultado().titulo }}
+      </h1>
+      <p class="text-2xl font-semibold sm:text-4xl">{{ resultado().mensaje }}</p>
+      <p class="max-w-2xl text-base opacity-90 sm:text-lg">{{ detalle() }}</p>
+      @if (latenciaMs() !== null) {
+        <p class="text-sm opacity-80" data-prueba="latencia-resultado">
+          {{ MENSAJES.facial.latencia }}: {{ latenciaMs() }} ms ·
+          {{ cumpleUmbral() ? MENSAJES.facial.cumple : MENSAJES.facial.excede }}
+          {{ umbralLatenciaMs() }} ms
+        </p>
+      }
+      <app-boton variante="secundario" clase="mt-4" (activar)="forzar('espera')">
+        {{ MENSAJES.volverEspera }}
+      </app-boton>
+    </main>
+  }
+</div>

@@ -1,0 +1,30 @@
+meta {
+  name: Logout
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/auth/logout
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "refresh_token": "{{refreshToken}}"
+  }
+}
+
+tests {
+  test("Logout devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("La respuesta confirma cierre de sesion", function() {
+    expect(res.getBody().mensaje).to.equal("Sesión cerrada");
+  });
+}

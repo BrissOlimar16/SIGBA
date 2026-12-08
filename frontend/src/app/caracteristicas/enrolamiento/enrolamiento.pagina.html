@@ -1,0 +1,173 @@
+<div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-[0.85fr_1.5fr_0.85fr]">
+  <app-panel
+    [titulo]="MENSAJES.enrolamiento.buscarAlumno"
+    [subtitulo]="MENSAJES.enrolamiento.pasoUno"
+  >
+    <div class="space-y-4 p-5">
+      <label class="relative block">
+        <span class="absolute left-3 top-3 text-texto-suave"
+          ><app-icono nombre="buscar" [tamano]="17"
+        /></span>
+        <input
+          type="search"
+          class="h-10 w-full rounded-control border border-borde-control bg-superficie pl-10 pr-3 text-sm outline-none focus:border-primario"
+          [attr.aria-label]="MENSAJES.enrolamiento.nombreMatricula"
+          [placeholder]="MENSAJES.enrolamiento.nombreMatricula"
+          [value]="consulta()"
+          (input)="actualizarConsulta($event)"
+        />
+      </label>
+      <app-boton
+        variante="secundario"
+        clase="w-full"
+        [cargando]="buscando()"
+        [deshabilitado]="buscando()"
+        (activar)="buscar()"
+        >{{ MENSAJES.enrolamiento.buscar }}</app-boton
+      >
+      @if (estudiante(); as alumno) {
+        <div class="rounded-lg border border-borde bg-fondo p-3" data-prueba="alumno-seleccionado">
+          <p class="text-sm font-bold">{{ alumno.nombres }} {{ alumno.apellidos }}</p>
+          <p class="mt-1 text-xs text-texto-suave">
+            {{ alumno.matricula }} · {{ alumno.carrera_nombre ?? '—' }}
+          </p>
+          <div class="mt-2">
+            <app-distintivo-estado tipo="exito">{{
+              MENSAJES.enrolamiento.becaActiva
+            }}</app-distintivo-estado>
+          </div>
+        </div>
+      }
+      <label class="flex items-start gap-2 text-xs leading-relaxed">
+        <input
+          type="checkbox"
+          class="mt-0.5 size-4 accent-primario"
+          [checked]="consentimiento()"
+          (change)="consentimiento.set(!consentimiento())"
+        />
+        {{ MENSAJES.enrolamiento.consentimiento }}
+      </label>
+    </div>
+  </app-panel>
+
+  <app-panel
+    [titulo]="MENSAJES.enrolamiento.vistaCamara"
+    [subtitulo]="MENSAJES.enrolamiento.alinear"
+  >
+    <div
+      class="relative m-5 aspect-[4/3] max-h-[310px] overflow-hidden rounded-xl bg-primario-oscuro"
+    >
+      <video
+        #video
+        autoplay
+        muted
+        playsinline
+        class="size-full object-cover"
+        [attr.aria-label]="MENSAJES.enrolamiento.vistaCamara"
+      ></video>
+      @if (!camaraActiva()) {
+        <div class="absolute inset-0 grid place-items-center bg-black/40">
+          <div
+            class="grid size-32 place-items-center rounded-[50%] border-2 border-dashed border-white/70 text-white/70 sm:size-44"
+          >
+            <app-icono nombre="camara" [tamano]="48" />
+          </div>
+        </div>
+      }
+      @if (camara.estado() === 'solicitando') {
+        <p
+          class="absolute inset-x-0 bottom-0 bg-black/40 p-2 text-center text-xs text-white"
+          role="status"
+        >
+          {{ textoCamara() }}
+        </p>
+      }
+    </div>
+    <p
+      class="px-5 pb-2 text-xs text-texto-suave"
+      role="status"
+      aria-live="polite"
+      data-prueba="estado-camara"
+    >
+      {{ textoCamara() }}
+    </p>
+    @if (requiereReanudar()) {
+      <div class="px-5 pb-2">
+        <button
+          type="button"
+          class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-borde-control bg-superficie px-4 text-sm font-semibold text-texto hover:bg-fondo"
+          (click)="reanudarCamara()"
+        >
+          <app-icono nombre="repetir" [tamano]="16" />{{ MENSAJES.camara.reanudar }}
+        </button>
+      </div>
+    }
+    <div class="flex flex-wrap justify-center gap-3 px-5 pb-5">
+      <app-boton variante="secundario" (activar)="reiniciar()">
+        <app-icono nombre="repetir" [tamano]="16" />{{ MENSAJES.enrolamiento.repetirCaptura }}
+      </app-boton>
+      <button
+        type="button"
+        [attr.aria-pressed]="camaraActiva()"
+        [attr.aria-label]="camaraActiva() ? MENSAJES.camara.detener : MENSAJES.camara.activar"
+        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-borde-control bg-superficie px-4 text-sm font-semibold text-texto hover:bg-fondo"
+        (click)="alternarCamara()"
+      >
+        <app-icono nombre="camara" [tamano]="16" />
+        {{ camaraActiva() ? MENSAJES.camara.detener : MENSAJES.camara.activar }}
+      </button>
+      <app-boton (activar)="capturar()"
+        ><app-icono nombre="camara" [tamano]="16" />{{ MENSAJES.enrolamiento.capturar }}</app-boton
+      >
+    </div>
+  </app-panel>
+
+  <app-panel [titulo]="tituloCapturas()" [subtitulo]="MENSAJES.enrolamiento.calidad">
+    <div class="space-y-3 p-5">
+      @for (control of MENSAJES.enrolamiento.controles; track control; let indice = $index) {
+        <p class="flex items-center gap-2 text-sm text-texto-suave">
+          <span
+            class="grid size-5 place-items-center rounded-full bg-fondo"
+            [class.text-exito-texto]="indice < capturas()"
+          >
+            <app-icono [nombre]="indice < capturas() ? 'correcto' : 'reloj'" [tamano]="12" />
+          </span>
+          {{ control }}
+        </p>
+      }
+      <p class="text-xs text-texto-suave" data-prueba="capturas-reales">
+        {{ MENSAJES.facial.capturasReales }}: {{ capturasReales() }}/5
+      </p>
+      @if (capturas() > capturasReales()) {
+        <p class="text-xs font-semibold text-advertencia-texto" data-prueba="modo-demo">
+          {{ MENSAJES.facial.modoDemo }}
+        </p>
+      }
+      <app-boton
+        variante="secundario"
+        clase="w-full"
+        [cargando]="guardando()"
+        [deshabilitado]="guardando()"
+        (activar)="guardar()"
+        >{{ MENSAJES.enrolamiento.guardar }}</app-boton
+      >
+      @if (ultimoFotograma()) {
+        <img
+          class="w-full rounded-lg border border-borde"
+          [src]="ultimoFotograma()!"
+          alt="Último fotograma capturado"
+        />
+      }
+      @if (verificando()) {
+        <p class="text-xs font-semibold text-texto-suave" role="status">
+          {{ MENSAJES.facial.validando }}
+        </p>
+      }
+      @if (mensaje()) {
+        <p class="rounded-lg bg-info-tinte p-3 text-xs text-info-texto" role="status">
+          {{ mensaje() }}
+        </p>
+      }
+    </div>
+  </app-panel>
+</div>

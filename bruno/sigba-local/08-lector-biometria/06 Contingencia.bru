@@ -1,0 +1,35 @@
+meta {
+  name: Asistencia por contingencia
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/asistencia/contingencia
+  body: multipart-form
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:multipart-form {
+  estudiante_id: {{estudianteAId}}
+  tipo_servicio_id: {{tipoServicioId}}
+  metodo: credencial
+  codigo_lector: {{codeA}}
+  cafeteria_id: {{cafeteriaId}}
+  motivo: Prueba de contingencia del lector
+}
+
+tests {
+  test("Contingencia devuelve 201 o duplicado 409", function() {
+    expect([201, 409]).to.include(res.getStatus());
+  });
+
+  test("Si se crea, queda como contingencia", function() {
+    if (res.getStatus() === 201) {
+      expect(res.getBody().origen).to.equal("contingencia");
+    }
+  });
+}

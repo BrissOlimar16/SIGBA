@@ -1,0 +1,32 @@
+meta {
+  name: Promover lista de espera
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/lista-espera/{{listaEsperaId}}/promover
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "cafeteria_id": {{cafeteriaId2}}
+  }
+}
+
+tests {
+  test("Promover entrada devuelve 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("Se crea una beca activa", function() {
+    const body = res.getBody();
+    expect(body.estatus).to.equal("activa");
+    expect(body.cafeteria_id).to.equal(Number(bru.getVar("cafeteriaId2")));
+  });
+}

@@ -1,0 +1,322 @@
+<div class="space-y-5">
+  <a routerLink="/admin/alumnos" class="flex items-center gap-2 text-sm font-semibold text-primario"
+    ><app-icono nombre="izquierda" [tamano]="17" />{{ MENSAJES.alumnos.volver }}</a
+  >
+
+  @if (cargando()) {
+    <app-estado-carga />
+  } @else if (error()) {
+    <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
+  } @else if (alumno(); as a) {
+    <app-panel
+      [titulo]="MENSAJES.alumnos.ficha"
+      [subtitulo]="MENSAJES.alumnos.informacionAcademica"
+    >
+      <div accion class="flex flex-wrap gap-2">
+        <app-boton variante="secundario" (activar)="alternarEdicion()"
+          ><app-icono nombre="editar" [tamano]="15" />{{
+            editando() ? MENSAJES.alumnos.cancelar : MENSAJES.alumnos.editarDatos
+          }}</app-boton
+        >
+        <app-boton
+          [variante]="a.activo ? 'peligro' : 'primario'"
+          [cargando]="enviando()"
+          [deshabilitado]="enviando()"
+          (activar)="cambiarEstado()"
+        >
+          {{ a.activo ? MENSAJES.alumnos.baja : MENSAJES.alumnos.reactivar }}
+        </app-boton>
+      </div>
+
+      <div class="flex flex-col gap-5 p-4 sm:flex-row sm:items-start sm:p-6">
+        <span
+          class="grid size-16 shrink-0 place-items-center rounded-2xl bg-primario-tinte text-lg font-bold text-primario"
+          >{{ a.iniciales }}</span
+        >
+        <div class="min-w-0 flex-1">
+          <h2 class="text-xl font-bold">{{ a.nombre }}</h2>
+          <p class="mt-1 text-sm text-texto-suave">
+            Matrícula {{ a.matricula }} ·
+            @if (a.codigoLector) {
+              {{ MENSAJES.alumnos.credencial }} {{ a.codigoLector }}
+            } @else {
+              {{ MENSAJES.alumnos.sinCredencial }}
+            }
+          </p>
+          <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <span
+              ><span class="text-texto-suave">{{ MENSAJES.alumnos.carrera }} </span
+              ><b>{{ a.carrera }}</b></span
+            >
+            <span
+              ><span class="text-texto-suave">{{ MENSAJES.alumnos.cafeteria }} </span
+              ><b>{{ a.cafeteria }}</b></span
+            >
+            <span
+              ><span class="text-texto-suave">{{ 'Periodo' }} </span
+              ><b>{{ periodo()?.nombre ?? MENSAJES.periodoPendiente }}</b></span
+            >
+            <span
+              ><span class="text-texto-suave">{{ MENSAJES.alumnos.beca }} </span
+              ><b>{{ beca()?.estatus ?? MENSAJES.alumnos.sinBeca }}</b></span
+            >
+            <span
+              ><span class="text-texto-suave">{{ MENSAJES.alumnos.rostro }} </span
+              ><b>{{ a.rostro ? MENSAJES.alumnos.conRostro : MENSAJES.alumnos.sinRostro }}</b></span
+            >
+          </div>
+        </div>
+        <app-distintivo-estado [tipo]="a.activo ? 'activa' : 'suspendida'">{{
+          a.estado
+        }}</app-distintivo-estado>
+      </div>
+
+      @if (aviso()) {
+        <p class="mx-4 mb-4 rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
+          {{ aviso() }}
+        </p>
+      }
+      @if (accionError()) {
+        <p class="mx-4 mb-4 rounded-lg bg-error-tinte p-3 text-sm text-error-texto" role="alert">
+          {{ accionError() }}
+        </p>
+      }
+
+      @if (editando()) {
+        <form
+          [formGroup]="form"
+          (ngSubmit)="guardar()"
+          class="border-t border-borde p-4 sm:p-6"
+          data-prueba="edicion-alumno"
+        >
+          <h3 class="text-sm font-bold text-texto">{{ MENSAJES.alumnos.datosAlumno }}</h3>
+          <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label class="text-sm font-semibold text-texto"
+              >{{ MENSAJES.registro.nombres }}
+              <input
+                formControlName="nombres"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                type="text"
+            /></label>
+            <label class="text-sm font-semibold text-texto"
+              >{{ MENSAJES.registro.apellidos }}
+              <input
+                formControlName="apellidos"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                type="text"
+            /></label>
+            <label class="text-sm font-semibold text-texto"
+              >{{ MENSAJES.alumnos.carrera }}
+              <input
+                formControlName="carrera_nombre"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                type="text"
+            /></label>
+            <label class="text-sm font-semibold text-texto"
+              >Código de carrera
+              <input
+                formControlName="carrera_codigo"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                type="text"
+            /></label>
+            <label class="text-sm font-semibold text-texto"
+              >{{ MENSAJES.registro.telefono }}
+              <input
+                formControlName="contacto"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                type="text"
+            /></label>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <app-boton tipo="submit" [cargando]="enviando()" [deshabilitado]="enviando()">{{
+              MENSAJES.alumnos.guardarCambios
+            }}</app-boton>
+            <app-boton variante="secundario" (activar)="alternarEdicion()">{{
+              MENSAJES.alumnos.cancelar
+            }}</app-boton>
+          </div>
+        </form>
+      }
+    </app-panel>
+
+    <app-panel [titulo]="MENSAJES.alumnos.faltasPeriodo + ' · ' + a.faltas + '/' + maxFaltas()">
+      <div class="p-5">
+        <div class="h-3 overflow-hidden rounded-full bg-fondo">
+          <div
+            class="h-full rounded-full bg-advertencia"
+            [style.width.%]="(a.faltas / maxFaltas()) * 100"
+          ></div>
+        </div>
+        <p class="mt-2 text-sm text-texto-suave">
+          {{ maxFaltas() - a.faltas }} {{ MENSAJES.alumnos.faltasRestantes }}
+        </p>
+      </div>
+    </app-panel>
+
+    <app-panel [titulo]="MENSAJES.alumnos.gestionBeca" data-prueba="gestion-beca">
+      <div class="space-y-4 p-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-sm text-texto-suave">{{ MENSAJES.alumnos.becaActual }}</span>
+          <app-distintivo-estado [tipo]="beca()?.estatus ?? 'neutro'">{{
+            beca()?.estatus ?? MENSAJES.alumnos.sinBeca
+          }}</app-distintivo-estado>
+          @if (beca(); as b) {
+            <span class="text-sm text-texto-suave">
+              {{ nombrePeriodo(b.periodo_id) }} · {{ cafeteria() }}
+            </span>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.alumnos.periodoBeca }}
+            <select
+              data-prueba="beca-periodo"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              [value]="periodoBecaId() ?? ''"
+              (change)="cambiarPeriodoBeca($event)"
+            >
+              @for (p of periodos(); track p.id) {
+                <option [value]="p.id">{{ p.nombre }}</option>
+              }
+            </select></label
+          >
+          <label class="text-sm font-semibold text-texto"
+            >{{ MENSAJES.alumnos.cafeteriaDestino }}
+            <select
+              data-prueba="beca-cafeteria"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+              [value]="cafeteriaBecaId() ?? ''"
+              (change)="cambiarCafeteriaBeca($event)"
+            >
+              @for (c of cafeterias(); track c.id) {
+                <option [value]="c.id">{{ c.nombre }}</option>
+              }
+            </select></label
+          >
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <app-boton
+            [cargando]="reasignando()"
+            [deshabilitado]="reasignando() || cancelando()"
+            (activar)="reasignarBeca()"
+            >{{ MENSAJES.alumnos.reasignarBeca }}</app-boton
+          >
+        </div>
+
+        @if (becaCancelable()) {
+          <div class="border-t border-borde pt-4">
+            <label class="text-sm font-semibold text-texto"
+              >{{ MENSAJES.alumnos.motivoCancelacion }}
+              <input
+                data-prueba="beca-motivo"
+                type="text"
+                class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 font-normal outline-none focus:border-primario"
+                [value]="motivoCancelacion()"
+                (input)="cambiarMotivoCancelacion($event)"
+              />
+            </label>
+            <app-boton
+              clase="mt-3"
+              variante="peligro"
+              [cargando]="cancelando()"
+              [deshabilitado]="cancelando() || reasignando()"
+              (activar)="cancelarBeca()"
+              >{{ MENSAJES.alumnos.cancelarBeca }}</app-boton
+            >
+          </div>
+        }
+      </div>
+    </app-panel>
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <app-panel [titulo]="MENSAJES.alumnos.credencialTitulo">
+        <div class="p-5">
+          <p class="text-sm text-texto-suave">{{ MENSAJES.alumnos.credencialAyuda }}</p>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              inputmode="numeric"
+              maxlength="10"
+              class="h-10 min-w-0 flex-1 rounded-control border border-borde-control bg-superficie px-3 text-center tracking-widest outline-none focus:border-primario"
+              [value]="codigo()"
+              (input)="actualizarCodigo($event)"
+              [attr.aria-label]="MENSAJES.alumnos.codigoLector"
+            />
+            <app-boton
+              [cargando]="guardandoCodigo()"
+              [deshabilitado]="guardandoCodigo()"
+              (activar)="guardarCredencial()"
+              >{{ MENSAJES.alumnos.guardarCredencial }}</app-boton
+            >
+          </div>
+          <a
+            routerLink="/admin/enrolamiento"
+            class="mt-3 inline-flex text-sm font-semibold text-primario hover:underline"
+            >{{ MENSAJES.alumnos.enrolarRostro }}</a
+          >
+        </div>
+      </app-panel>
+
+      <app-panel [titulo]="MENSAJES.alumnos.consentimiento">
+        <div class="p-5">
+          <p class="text-sm text-texto-suave">
+            {{
+              consentimiento()?.aceptado ? MENSAJES.alumnos.consentimientoRegistrado : 'Pendiente'
+            }}
+          </p>
+          @if (consentimiento(); as c) {
+            <p class="mt-1 text-xs text-texto-suave">
+              {{ c.version_politica }} · {{ c.fecha_aceptacion ?? c.creado_en }}
+            </p>
+          }
+          @if (!consentimiento()?.aceptado) {
+            <app-boton
+              clase="mt-3"
+              [cargando]="enviando()"
+              [deshabilitado]="enviando()"
+              (activar)="registrarConsentimiento()"
+              >{{ MENSAJES.alumnos.registrarConsentimiento }}</app-boton
+            >
+          }
+        </div>
+      </app-panel>
+    </div>
+
+    <app-panel [titulo]="MENSAJES.alumnos.historialEntregas">
+      <div accion class="flex flex-wrap gap-2">
+        <a
+          routerLink="/admin/justificaciones"
+          class="inline-flex min-h-10 items-center justify-center rounded-control border border-borde-control bg-superficie px-4 text-sm font-semibold text-texto hover:bg-fondo"
+          >{{ MENSAJES.alumnos.justificarFaltas }}</a
+        >
+      </div>
+      <div class="p-5">
+        <div
+          class="flex flex-wrap gap-4 overflow-x-auto border-b border-borde pb-3 text-sm font-semibold"
+          role="tablist"
+        >
+          @for (pestana of pestanas; track pestana; let indice = $index) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="pestanaActiva() === indice"
+              class="whitespace-nowrap pb-3"
+              [class.border-b-2]="pestanaActiva() === indice"
+              [class.border-primario]="pestanaActiva() === indice"
+              [class.text-primario]="pestanaActiva() === indice"
+              [class.text-texto-suave]="pestanaActiva() !== indice"
+              (click)="pestanaActiva.set(indice)"
+            >
+              {{ pestana }}
+            </button>
+          }
+        </div>
+        <p class="py-8 text-center text-sm text-texto-suave">
+          {{ MENSAJES.alumnos.actividadReciente }}
+        </p>
+      </div>
+    </app-panel>
+  }
+</div>

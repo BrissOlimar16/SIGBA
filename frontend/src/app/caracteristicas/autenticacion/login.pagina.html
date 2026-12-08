@@ -1,0 +1,158 @@
+<div class="min-h-screen bg-fondo px-4 py-10 text-texto">
+  <div class="mx-auto w-full max-w-md">
+    <div class="mb-6 text-center">
+      <div
+        class="mx-auto grid size-12 place-items-center rounded-xl bg-primario text-lg font-black text-white"
+      >
+        U
+      </div>
+      <p class="mt-4 text-xl font-bold tracking-tight">{{ MENSAJES.sistema }}</p>
+      <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.universidad }}</p>
+    </div>
+
+    <app-panel
+      [titulo]="MENSAJES.autenticacion.titulo"
+      [subtitulo]="MENSAJES.autenticacion.subtitulo"
+    >
+      <form
+        class="space-y-4 p-5"
+        [formGroup]="form"
+        (ngSubmit)="enviar()"
+        novalidate
+        [attr.aria-busy]="cargando()"
+      >
+        <div>
+          <label class="text-sm font-semibold text-texto" for="username">{{
+            MENSAJES.autenticacion.usuario
+          }}</label>
+          <input
+            id="username"
+            type="text"
+            formControlName="username"
+            autocomplete="username"
+            class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto outline-none focus:border-primario"
+            [class.border-error]="form.controls.username.touched && form.controls.username.invalid"
+            [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
+            [attr.aria-describedby]="
+              'username-help' +
+              (form.controls.username.touched && form.controls.username.invalid
+                ? ' username-error'
+                : '')
+            "
+            [placeholder]="MENSAJES.autenticacion.usuarioPlaceholder"
+          />
+          <p id="username-help" class="sr-only">{{ MENSAJES.autenticacion.usuarioRequerido }}</p>
+          @if (form.controls.username.touched && form.controls.username.hasError('required')) {
+            <p id="username-error" class="mt-1 text-xs text-error-texto" role="alert">
+              {{ MENSAJES.autenticacion.usuarioRequerido }}
+            </p>
+          }
+          @if (form.controls.username.touched && form.controls.username.hasError('minlength')) {
+            <p class="mt-1 text-xs text-error-texto" role="alert">
+              {{ MENSAJES.autenticacion.usuarioMin }}
+            </p>
+          }
+          @if (form.controls.username.touched && form.controls.username.hasError('maxlength')) {
+            <p class="mt-1 text-xs text-error-texto" role="alert">
+              {{ MENSAJES.autenticacion.usuarioMax }}
+            </p>
+          }
+        </div>
+
+        <div>
+          <label class="text-sm font-semibold text-texto" for="password">{{
+            MENSAJES.autenticacion.contrasena
+          }}</label>
+          <div class="relative">
+            <input
+              id="password"
+              [type]="mostrarContrasena() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+              class="mt-1.5 h-10 w-full rounded-control border border-borde-control bg-superficie px-3 pr-10 text-sm text-texto outline-none focus:border-primario"
+              [class.border-error]="
+                form.controls.password.touched && form.controls.password.invalid
+              "
+              [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+              [attr.aria-describedby]="
+                'password-help' +
+                (form.controls.password.touched && form.controls.password.invalid
+                  ? ' password-error'
+                  : '')
+              "
+              [placeholder]="MENSAJES.autenticacion.contrasenaPlaceholder"
+            />
+            <button
+              type="button"
+              class="absolute right-2 top-1/2 mt-[3px] -translate-y-1/2 rounded-md p-1 text-texto-suave hover:bg-fondo"
+              [attr.aria-label]="
+                mostrarContrasena()
+                  ? MENSAJES.autenticacion.ocultarContrasena
+                  : MENSAJES.autenticacion.mostrarContrasena
+              "
+              [attr.aria-pressed]="mostrarContrasena()"
+              (click)="alternarContrasena()"
+            >
+              <app-icono [nombre]="mostrarContrasena() ? 'ojo' : 'ojo'" [tamano]="17" />
+            </button>
+          </div>
+          <p id="password-help" class="sr-only">{{ MENSAJES.autenticacion.contrasenaRequerida }}</p>
+          @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+            <p id="password-error" class="mt-1 text-xs text-error-texto" role="alert">
+              {{ MENSAJES.autenticacion.contrasenaRequerida }}
+            </p>
+          }
+          @if (form.controls.password.touched && form.controls.password.hasError('minlength')) {
+            <p class="mt-1 text-xs text-error-texto" role="alert">
+              {{ MENSAJES.autenticacion.contrasenaMin }}
+            </p>
+          }
+          @if (form.controls.password.touched && form.controls.password.hasError('maxlength')) {
+            <p class="mt-1 text-xs text-error-texto" role="alert">
+              {{ MENSAJES.autenticacion.contrasenaMax }}
+            </p>
+          }
+        </div>
+
+        @if (errorCredenciales()) {
+          <p
+            class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto"
+            role="alert"
+            aria-live="assertive"
+          >
+            {{ errorCredenciales() }}
+          </p>
+        }
+        @if (errorConexion()) {
+          <p
+            class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto"
+            role="alert"
+            aria-live="assertive"
+          >
+            {{ errorConexion() }}
+          </p>
+        }
+        @if (sesionNoDisponible()) {
+          <p
+            class="rounded-lg bg-error-tinte p-3 text-sm text-error-texto"
+            role="alert"
+            aria-live="assertive"
+          >
+            {{ sesionNoDisponible() }}
+          </p>
+        }
+
+        <app-boton
+          [tipo]="'submit'"
+          [anchoCompleto]="true"
+          [cargando]="cargando()"
+          [deshabilitado]="cargando()"
+        >
+          {{ cargando() ? MENSAJES.autenticacion.cargando : MENSAJES.autenticacion.ingresar }}
+        </app-boton>
+      </form>
+    </app-panel>
+
+    <p class="mt-5 text-center text-[11px] text-texto-suave">{{ MENSAJES.nombreCompleto }}</p>
+  </div>
+</div>

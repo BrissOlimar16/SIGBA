@@ -1,0 +1,31 @@
+meta {
+  name: Codigo lector duplicado
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/estudiantes
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "matricula": "{{matB}}",
+    "nombres": "Luis",
+    "codigo_lector": "{{codeA}}"
+  }
+}
+
+tests {
+  test("Codigo de lector duplicado devuelve 409", function() {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody().detail).to.equal(
+      "RFID ya asignado a otra credencial. Reportar a Servicios Escolares."
+    );
+  });
+}

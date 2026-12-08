@@ -1,0 +1,41 @@
+meta {
+  name: Listar cafeterias
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/cafeterias
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const cafeterias = res.getBody();
+    const cafeteria1 = cafeterias.find(function(item) {
+      return item.nombre === "Cafeteria 1";
+    });
+    const cafeteria2 = cafeterias.find(function(item) {
+      return item.nombre === "Cafeteria 2";
+    });
+    if (cafeteria1) bru.setVar("cafeteriaId", cafeteria1.id);
+    if (cafeteria2) bru.setVar("cafeteriaId2", cafeteria2.id);
+  }
+}
+
+tests {
+  test("Listado de cafeterias devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Existen Cafeteria 1 y Cafeteria 2", function() {
+    const nombres = res.getBody().map(function(item) {
+      return item.nombre;
+    });
+    expect(nombres).to.include("Cafeteria 1");
+    expect(nombres).to.include("Cafeteria 2");
+  });
+}
