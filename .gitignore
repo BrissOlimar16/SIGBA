@@ -28,5 +28,3 @@ backups/
 *.log
 caddy-root.crt
 .DS_Store
-
-.vscode/
