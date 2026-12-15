@@ -1,0 +1,25 @@
+meta {
+  name: Atender alerta
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/alertas/{{alertaId}}/atender
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Atender alerta devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("La alerta queda atendida", function() {
+    expect(res.getBody().estatus).to.equal("atendida");
+    expect(res.getBody().atendida_por).not.to.equal(null);
+    expect(res.getBody().atendida_en).not.to.equal(null);
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: Listar alertas
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/alertas?estatus=pendiente
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const alertas = res.getBody();
+    if (alertas.length > 0) bru.setVar("alertaId", alertas[0].id);
+    const alertaBaja = alertas.find(function(item) {
+      return item.tipo === "baja";
+    });
+    if (alertaBaja) bru.setVar("alertaBajaId", alertaBaja.id);
+  }
+}
+
+tests {
+  test("Listado de alertas devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

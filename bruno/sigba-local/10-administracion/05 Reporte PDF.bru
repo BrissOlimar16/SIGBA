@@ -1,0 +1,20 @@
+meta {
+  name: Reporte PDF del periodo
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/reportes/periodos/{{periodoId}}/pdf
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Reporte PDF devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.include("application/pdf");
+  });
+}

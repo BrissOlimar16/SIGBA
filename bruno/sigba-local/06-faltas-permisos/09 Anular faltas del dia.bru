@@ -1,0 +1,23 @@
+meta {
+  name: Anular faltas del día
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/faltas/anular-dia?fecha={{fechaPrueba}}&motivo=Dia%20inhabil%20Bruno&tipo_servicio_id={{tipoServicioId}}
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Anular faltas del día devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Reporta el número de faltas anuladas", function() {
+    expect(res.getBody().mensaje).to.include("Se anularon");
+  });
+}

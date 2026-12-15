@@ -7,6 +7,7 @@ import pytest
 from conftest import CLAVE
 
 from app import modelos
+from app.asistencia import servicio as asistencia_servicio
 from app.facial import motor
 from app.facial.motor import Verificacion
 from app.modelos import ResultadoVerificacion
@@ -63,6 +64,13 @@ def contexto(db):
         estatus=modelos.EstatusBeca.activa,
     )
     db.add_all([credencial, beca])
+    horario = modelos.HorarioCafeteria(
+        cafeteria_id=cafeteria.id,
+        tipo_servicio_id=tipo_servicio.id,
+        hora_inicio=time(0, 0),
+        hora_fin=time(23, 59),
+    )
+    db.add(horario)
     db.flush()
     return SimpleNamespace(
         cafeteria=cafeteria,
@@ -224,6 +232,35 @@ def test_asistencia_duplicada_devuelve_409(client, db, superadmin, contexto):
     )
 
 
+def test_rechaza_asistencia_fuera_del_horario(
+    client, db, superadmin, contexto, monkeypatch
+):
+    horario = db.get(
+        modelos.HorarioCafeteria,
+        (contexto.cafeteria.id, contexto.tipo_servicio.id),
+    )
+    horario.hora_inicio = time(13, 0)
+    horario.hora_fin = time(15, 30)
+    db.flush()
+    monkeypatch.setattr(asistencia_servicio, "hora_actual", lambda: time(20, 0))
+    headers = _headers(client, superadmin.username)
+
+    respuesta = client.post(
+        "/api/asistencia/registrar",
+        headers=headers,
+        data=_datos(contexto, "credencial"),
+    )
+
+    assert respuesta.status_code == 409, respuesta.text
+    assert respuesta.json()["detail"]["mensaje"] == "Fuera del horario de servicio de la cafetería"
+    assert (
+        db.query(modelos.Asistencia)
+        .filter(modelos.Asistencia.beca_id == contexto.beca.id)
+        .count()
+        == 0
+    )
+
+
 def test_listar_asistencia_con_filtros(client, superadmin, contexto):
     headers = _headers(client, superadmin.username)
     registro = client.post(
@@ -251,3 +288,103 @@ def test_listar_asistencia_con_filtros(client, superadmin, contexto):
         params={"beca_id": contexto.beca.id + 99999},
     )
     assert sin_coincidencias.json() == []
+
+
+def test_rostro_fallido_conserva_intento_sin_asistencia(client, db, superadmin, contexto, monkeypatch):
+    db.add(
+        modelos.Rostro(
+            estudiante_id=contexto.estudiante.id,
+            embedding=EMBEDDING,
+            version_modelo=motor.VERSION_MODELO,
+            calidad=0.9,
+        )
+    )
+    db.add(
+        modelos.Consentimiento(
+            estudiante_id=contexto.estudiante.id,
+            aceptado=True,
+            version_politica="v1",
+        )
+    )
+    db.flush()
+    monkeypatch.setattr(
+        motor,
+        "verificar",
+        lambda contenido, embeddings: Verificacion(
+            ResultadoVerificacion.fallido, 0.2, 0.1, "no coincide"
+        ),
+    )
+    headers = _headers(client, superadmin.username)
+
+    respuesta = client.post(
+        "/api/asistencia/registrar",
+        headers=headers,
+        data=_datos(contexto, "rostro"),
+        files={"imagen": ("f.jpg", b"contenido", "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 422, respuesta.text
+    intento = (
+        db.query(modelos.IntentoVerificacion)
+        .filter(modelos.IntentoVerificacion.estudiante_id == contexto.estudiante.id)
+        .one()
+    )
+    assert intento.resultado == ResultadoVerificacion.fallido
+    assert (
+        db.query(modelos.Asistencia)
+        .filter(modelos.Asistencia.beca_id == contexto.beca.id)
+        .count()
+        == 0
+    )
+
+
+def test_rostro_exitoso_con_duplicado_conserva_intento(client, db, superadmin, contexto, monkeypatch):
+    db.add(
+        modelos.Rostro(
+            estudiante_id=contexto.estudiante.id,
+            embedding=EMBEDDING,
+            version_modelo=motor.VERSION_MODELO,
+            calidad=0.9,
+        )
+    )
+    db.add(
+        modelos.Consentimiento(
+            estudiante_id=contexto.estudiante.id,
+            aceptado=True,
+            version_politica="v1",
+        )
+    )
+    db.flush()
+    monkeypatch.setattr(
+        motor,
+        "verificar",
+        lambda contenido, embeddings: Verificacion(ResultadoVerificacion.exitoso, 0.9, 0.4, None),
+    )
+    headers = _headers(client, superadmin.username)
+    primera = client.post(
+        "/api/asistencia/registrar",
+        headers=headers,
+        data=_datos(contexto, "credencial"),
+    )
+    assert primera.status_code == 201, primera.text
+
+    respuesta = client.post(
+        "/api/asistencia/registrar",
+        headers=headers,
+        data=_datos(contexto, "rostro"),
+        files={"imagen": ("f.jpg", b"contenido", "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 409, respuesta.text
+    intento = (
+        db.query(modelos.IntentoVerificacion)
+        .filter(modelos.IntentoVerificacion.estudiante_id == contexto.estudiante.id)
+        .one()
+    )
+    assert intento.resultado == ResultadoVerificacion.exitoso
+    assert (
+        db.query(modelos.Asistencia)
+        .filter(modelos.Asistencia.beca_id == contexto.beca.id)
+        .count()
+        == 1
+    )

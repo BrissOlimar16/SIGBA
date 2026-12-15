@@ -1,0 +1,27 @@
+meta {
+  name: Parciales del periodo
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/periodos/{{periodoId}}/parciales
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const parciales = res.getBody();
+    if (parciales.length > 0) bru.setVar("parcialId", parciales[0].id);
+  }
+}
+
+tests {
+  test("Parciales del periodo devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.an("array");
+  });
+}

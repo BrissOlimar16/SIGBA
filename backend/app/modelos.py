@@ -137,6 +137,7 @@ class Periodo(Base):
     max_faltas: Mapped[int] = mapped_column(Integer, nullable=False, default=6, server_default="6")
     umbral_alerta: Mapped[int] = mapped_column(Integer, nullable=False, default=5, server_default="5")
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    cerrado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PeriodoCafeteria(Base):
@@ -170,6 +171,19 @@ class TipoServicio(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nombre: Mapped[NombreServicio] = mapped_column(
         Enum(NombreServicio, name="nombre_servicio"), nullable=False, unique=True
+    )
+    hora_inicio: Mapped[time] = mapped_column(Time, nullable=False)
+    hora_fin: Mapped[time] = mapped_column(Time, nullable=False)
+
+
+class HorarioCafeteria(Base):
+    __tablename__ = "horarios_cafeteria"
+
+    cafeteria_id: Mapped[int] = mapped_column(
+        ForeignKey("cafeterias.id", ondelete="CASCADE"), primary_key=True
+    )
+    tipo_servicio_id: Mapped[int] = mapped_column(
+        ForeignKey("tipos_servicio.id", ondelete="CASCADE"), primary_key=True
     )
     hora_inicio: Mapped[time] = mapped_column(Time, nullable=False)
     hora_fin: Mapped[time] = mapped_column(Time, nullable=False)
@@ -279,6 +293,7 @@ class Beca(Base):
     )
     fecha_activacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fecha_cancelacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fecha_finalizacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     motivo: Mapped[str | None] = mapped_column(String(300))
 
 

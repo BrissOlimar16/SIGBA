@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app import modelos
 from app import repositorio_universidad as universidad
-from app.asistencia.servicio import beca_vigente
+from app.asistencia.servicio import beca_vigente, cafeteria_para
 from app.becas import servicio as becas_servicio
 from app.database import get_db
 from app.dependencias import require_roles
@@ -281,6 +281,7 @@ def _reactivar_credencial_historica(db: Session, estudiante: modelos.Estudiante)
 @router.get("/resolver-credencial", response_model=ResolverCredencialOut)
 def resolver_credencial(
     codigo: str,
+    cafeteria_id: int | None = None,
     db: Session = Depends(get_db),
     usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin, Rol.cafeteria)),
 ) -> ResolverCredencialOut:
@@ -302,14 +303,15 @@ def resolver_credencial(
     if estudiante is None or not estudiante.activo:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Estudiante no activo")
 
-    beca = beca_vigente(db, estudiante.id, usuario.cafeteria_id)
+    destino = cafeteria_para(usuario, cafeteria_id)
+    beca = beca_vigente(db, estudiante.id, destino)
     if beca is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "mensaje": "Sin beca vigente para el periodo/cafetería",
                 "estudiante_id": estudiante.id,
-                "cafeteria_id": usuario.cafeteria_id,
+                "cafeteria_id": destino,
                 "codigo_lector": codigo,
             },
         )

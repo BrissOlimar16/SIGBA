@@ -1,0 +1,32 @@
+meta {
+  name: Editar periodo
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/api/periodos/{{periodoId}}
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "max_faltas": 6,
+    "umbral_alerta": 5
+  }
+}
+
+tests {
+  test("Editar periodo devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Los umbrales quedan actualizados", function() {
+    expect(res.getBody().max_faltas).to.equal(6);
+    expect(res.getBody().umbral_alerta).to.equal(5);
+  });
+}

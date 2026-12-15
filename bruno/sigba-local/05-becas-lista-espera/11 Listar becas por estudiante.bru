@@ -1,0 +1,27 @@
+meta {
+  name: Listar becas por estudiante
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/becas?estudiante_id={{estudianteAId}}
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Listado filtrado devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Todas las becas pertenecen al estudiante", function() {
+    const estudianteId = Number(bru.getVar("estudianteAId"));
+    const becas = res.getBody();
+    expect(becas.every(function(item) {
+      return item.estudiante_id === estudianteId;
+    })).to.equal(true);
+  });
+}

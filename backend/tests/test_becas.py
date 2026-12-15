@@ -517,3 +517,30 @@ def test_cafeteria_no_puede_usar_rutas_administrativas(
     assert cancelar.status_code == 403
     assert promover.status_code == 403
     assert reasignar.status_code == 403
+
+
+def test_listar_becas_filtra_por_estudiante(client, db, superadmin, contexto):
+    headers = _headers(client, superadmin.username)
+    otra = _nuevo_estudiante(db)
+    creada = client.post(
+        "/api/becas", json=_cuerpo(contexto, contexto.estudiante.id), headers=headers
+    )
+    assert creada.status_code == 201, creada.text
+    db.add(
+        modelos.Beca(
+            estudiante_id=otra.id,
+            periodo_id=contexto.periodo.id,
+            cafeteria_id=contexto.cafeteria.id,
+            estatus=modelos.EstatusBeca.cancelada,
+        )
+    )
+    db.flush()
+
+    respuesta = client.get(
+        "/api/becas",
+        params={"estudiante_id": contexto.estudiante.id},
+        headers=headers,
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert [item["id"] for item in respuesta.json()] == [creada.json()["id"]]

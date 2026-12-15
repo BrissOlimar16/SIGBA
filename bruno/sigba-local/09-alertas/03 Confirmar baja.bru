@@ -1,0 +1,30 @@
+meta {
+  name: Confirmar baja
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/alertas/{{alertaBajaId}}/confirmar-baja
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "motivo": "Confirmación de baja desde Bruno"
+  }
+}
+
+tests {
+  test("Confirmar baja devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("La alerta queda atendida", function() {
+    expect(res.getBody().estatus).to.equal("atendida");
+  });
+}

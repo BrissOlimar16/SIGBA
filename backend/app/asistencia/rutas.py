@@ -1,7 +1,16 @@
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -9,9 +18,14 @@ from app import modelos
 from app.asistencia import servicio
 from app.database import get_db
 from app.dependencias import require_roles
-from app.esquemas import AsistenciaOut
+from app.esquemas import AsistenciaOut, IntentoVerificacionOut
 from app.facial import motor, repositorio
-from app.modelos import MetodoIdentificacion, OrigenAsistencia, Rol
+from app.modelos import (
+    MetodoIdentificacion,
+    OrigenAsistencia,
+    ResultadoVerificacion,
+    Rol,
+)
 
 router = APIRouter(prefix="/api/asistencia", tags=["asistencia"])
 
@@ -110,6 +124,7 @@ def _rostro(
         verificacion.similitud,
         verificacion.motivo,
     )
+    db.commit()
     if verificacion.resultado != modelos.ResultadoVerificacion.exitoso:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -148,10 +163,10 @@ def _guardar(
         registrado_por=usuario.id,
     )
     try:
-        db.add(registro)
-        db.flush()
+        with db.begin_nested():
+            db.add(registro)
+            db.flush()
     except IntegrityError:
-        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Asistencia duplicada para la beca, fecha y tipo de servicio",
@@ -188,7 +203,8 @@ def registrar_asistencia(
 ) -> modelos.Asistencia:
     estudiante = _estudiante_activo(db, estudiante_id)
     cafeteria = _cafeteria(db, usuario, cafeteria_id)
-    _servicio(db, tipo_servicio_id)
+    tipo_servicio = _servicio(db, tipo_servicio_id)
+    servicio.exigir_horario(db, cafeteria.id, tipo_servicio.id)
     beca = servicio.exigir_beca_vigente(db, estudiante_id, cafeteria.id, codigo_lector)
 
     similitud: float | None = None
@@ -233,7 +249,8 @@ def registrar_contingencia(
         )
     estudiante = _estudiante_activo(db, estudiante_id)
     cafeteria = _cafeteria(db, usuario, cafeteria_id)
-    _servicio(db, tipo_servicio_id)
+    tipo_servicio = _servicio(db, tipo_servicio_id)
+    servicio.exigir_horario(db, cafeteria.id, tipo_servicio.id)
     beca = servicio.exigir_beca_vigente(db, estudiante_id, cafeteria.id, codigo_lector)
 
     if metodo == "credencial":
@@ -273,3 +290,41 @@ def listar_asistencia(
     if cafeteria_id is not None:
         consulta = consulta.filter(modelos.Asistencia.cafeteria_id == cafeteria_id)
     return consulta.order_by(modelos.Asistencia.fecha_hora.desc(), modelos.Asistencia.id.desc()).all()
+
+
+@router.get("/intentos", response_model=list[IntentoVerificacionOut])
+def listar_intentos_verificacion(
+    estudiante_id: int | None = None,
+    cafeteria_id: int | None = None,
+    resultado: ResultadoVerificacion | None = None,
+    fecha_desde: date | None = None,
+    fecha_hasta: date | None = None,
+    limite: int = Query(default=200, ge=1, le=500),
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(*ROLES)),
+) -> list[modelos.IntentoVerificacion]:
+    consulta = db.query(modelos.IntentoVerificacion)
+    if usuario.rol == Rol.cafeteria:
+        consulta = consulta.filter(
+            modelos.IntentoVerificacion.cafeteria_id == usuario.cafeteria_id
+        )
+    if estudiante_id is not None:
+        consulta = consulta.filter(modelos.IntentoVerificacion.estudiante_id == estudiante_id)
+    if cafeteria_id is not None:
+        consulta = consulta.filter(modelos.IntentoVerificacion.cafeteria_id == cafeteria_id)
+    if resultado is not None:
+        consulta = consulta.filter(modelos.IntentoVerificacion.resultado == resultado)
+    if fecha_desde is not None:
+        consulta = consulta.filter(modelos.IntentoVerificacion.fecha_hora >= fecha_desde)
+    if fecha_hasta is not None:
+        consulta = consulta.filter(
+            modelos.IntentoVerificacion.fecha_hora < fecha_hasta + timedelta(days=1)
+        )
+    return (
+        consulta.order_by(
+            modelos.IntentoVerificacion.fecha_hora.desc(),
+            modelos.IntentoVerificacion.id.desc(),
+        )
+        .limit(limite)
+        .all()
+    )
