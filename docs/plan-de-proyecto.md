@@ -4,6 +4,8 @@
 > Los checksums SHA-256 de los tres modelos y la licencia Apache-2.0 de facenox se comprobaron contra sus repositorios.
 > Lo que **no** pude comprobar desde aquí está marcado con ⚠️ y es lo que debes verificar tú.
 
+> **Estado de implementación (diciembre de 2026):** el sistema está implementado de extremo a extremo. Los endpoints y la operación vigentes se documentan en `README.md`; las decisiones de esta versión se mantienen en `docs/decisiones.md`.
+
 ---
 
 ## A. Qué estaba mal en el plan original y qué se cambió
@@ -1269,7 +1271,7 @@ Restricciones clave:
 - `UNIQUE (estudiante_id, periodo_id)` en `becas`.
 - `UNIQUE (beca_id, fecha, tipo_servicio_id)` en `asistencias` y en `faltas` (evita duplicados si el proceso corre dos veces).
 - `codigo` de `credenciales` único **solo entre las activas** (índice parcial).
-- El contador de faltas cuenta las que tienen `anulada = false`.
+- El contador de faltas cuenta las que tienen `anulada = false` y `justificada = false`.
 
 ### Sprint 1: Registro de alumnos
 - CRUD de estudiantes con búsqueda por matrícula y por código de credencial.
@@ -1294,7 +1296,11 @@ Restricciones clave:
 - **Asistencia en cafetería**: credencial o matrícula tecleada, luego rostro, resultado y reinicio automático. Contingencia con registro manual posterior y auditoría.
 - Estado: implementado `/api/estudiantes/resolver-credencial`, `/api/asistencia/registrar`, `/api/asistencia/contingencia` y `/api/asistencia`; el frontend ya consume los cuatro flujos.
 - **Faltas y alertas**: planificador al cerrar cada ventana (12:05 y 15:35), solo lunes a viernes y sin días inhábiles. Alertas a las 5 y 6 faltas. La sexta pasa la beca a `pendiente_baja` y un Admin confirma. Botón "Anular faltas del día".
+- Estado: backend implementado con `POST /api/faltas/generar`, `POST /api/faltas/anular-dia`, `GET /api/alertas` y `POST /api/alertas/{id}/atender`; el planificador usa APScheduler y se apaga con `SCHEDULER_ENABLED=false`. Las faltas justificadas o anuladas no cuentan.
 - **Reportes**: PDF por parcial, con WeasyPrint.
+- Estado: implementado `GET /api/reportes/periodos/{periodo_id}/pdf` con filtros opcionales `cafeteria_id` y `parcial_id`; el frontend descarga el PDF desde Reportes.
+- **Administración**: usuarios, bitácora y días inhábiles.
+- Estado: implementado CRUD básico de usuarios con auditoría, lectura de bitácora y CRUD de días inhábiles; las pantallas de Usuarios, Bitácora, Bajas y alertas y Calendario ya consumen la API.
 
 ---
 

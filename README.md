@@ -43,6 +43,7 @@ Endpoints de alumnos (loguearse primero con `POST /api/auth/login` y enviar el t
 - `POST /api/estudiantes/{id}/beca`: asigna o reasigna `{ "periodo_id": ..., "cafeteria_id": ... }` validando cupo.
 - `POST /api/estudiantes/{id}/consentimiento`: registra o actualiza el consentimiento biométrico de la política indicada.
 - `GET /api/estudiantes/{id}/consentimiento`: consulta el último consentimiento registrado.
+- `GET /api/estudiantes/resolver-credencial?codigo=...&cafeteria_id=...`: valida el lector y la beca vigente. El rol `cafeteria` usa su cafetería asignada; un Admin puede elegir `cafeteria_id`.
 
 Snapshot universitario:
 
@@ -56,15 +57,49 @@ Snapshot universitario:
 Catálogos, cupo y becas:
 
 - `GET /api/cafeterias` y `GET /api/periodos`: catálogos activos.
+- `PATCH /api/periodos/{periodo_id}`: edita nombre, fechas, `max_faltas`, `umbral_alerta` y estado con auditoría.
+- `GET /api/periodos/{periodo_id}/parciales`: parciales configurados del periodo.
 - `GET /api/periodos/{id}/cafeterias`: configuración de cupos por periodo.
 - `PATCH /api/periodos/{periodo_id}/cafeterias/{cafeteria_id}/cupo`: actualiza el cupo con auditoría.
+- `GET /api/cafeterias/{cafeteria_id}/horarios`: horarios de servicio por cafetería.
+- `PATCH /api/cafeterias/{cafeteria_id}/horarios/{tipo_servicio_id}`: actualiza `hora_inicio` y `hora_fin` de una cafetería.
 - `POST /api/becas`: alta de beca; si no hay cupo, crea una entrada en lista de espera y responde `409` con `{ "mensaje": "Cupo lleno", "lista_espera_id": ... }`.
-- `GET /api/becas`: consulta con filtros `periodo_id`, `cafeteria_id` y `estatus`.
+- `GET /api/becas`: consulta con filtros `estudiante_id`, `periodo_id`, `cafeteria_id` y `estatus`.
 - `POST /api/becas/{id}/cancelar`: cancela una beca con `{ "motivo": "..." }` y auditoría.
 - `POST /api/lista-espera`, `GET /api/lista-espera` y `PATCH /api/lista-espera/{id}`: gestión de lista de espera.
 - `POST /api/lista-espera/{id}/promover`: convierte una entrada `esperando` en beca activa con `{ "cafeteria_id": ... }`, validando alumno, periodo y cupo.
 
 El cupo ocupado cuenta becas `activa` y `pendiente_baja`; las becas `cancelada` y `finalizada` liberan el lugar. La promoción exige que la matrícula de la entrada corresponda a un alumno registrado y activo.
+
+Faltas y alertas:
+
+- `POST /api/faltas/generar?tipo_servicio_id=...&fecha=YYYY-MM-DD&cafeteria_id=...`: genera las faltas del día para las becas activas. `fecha` y `cafeteria_id` son opcionales.
+- `POST /api/faltas/anular-dia?fecha=YYYY-MM-DD&motivo=...&tipo_servicio_id=...`: anula las faltas de una fecha; `tipo_servicio_id` es opcional.
+- `POST /api/permisos/{id}/rechazar`: rechaza un permiso pendiente (solo `superadmin`) sin modificar la falta.
+- `GET /api/alertas?estatus=pendiente&tipo=riesgo`: lista alertas; el rol `cafeteria` solo ve las de su cafetería.
+- `POST /api/alertas/{id}/atender`: marca una alerta como atendida con auditoría.
+- `POST /api/alertas/{id}/confirmar-baja`: cancela la beca y atiende la alerta de baja en una sola operación; requiere `{ "motivo": "..." }`.
+- `GET /api/asistencia/intentos`: intentos de verificación facial con filtros de fecha, cafetería, resultado y estudiante; alimenta la pantalla Casos.
+- El planificador se ejecuta de lunes a viernes al cerrar la ventana de cada cafetería (`hora_fin` de su horario + 5 minutos), usa el horario global como respaldo, omite días inhábiles y se puede desactivar con `SCHEDULER_ENABLED=false`.
+- El registro de asistencia y la contingencia rechazan intentos fuera del horario de servicio configurado para la cafetería.
+- Solo cuentan para riesgo/baja las faltas `anulada = false` y `justificada = false`; la quinta crea alerta `riesgo`, la sexta crea alerta `baja` y cambia la beca a `pendiente_baja`.
+- La generación es idempotente: no duplica faltas ni alertas si se ejecuta más de una vez para la misma fecha y servicio.
+
+Usuarios, auditoría, días inhábiles y reportes:
+
+- `GET /api/usuarios?rol=...&activo=...`: lista cuentas; solo `admin` y `superadmin`.
+- `POST /api/usuarios`: alta de cuentas (solo `superadmin`); exige cafetería cuando el rol es `cafeteria`.
+- `PATCH /api/usuarios/{id}`: edición de nombre, rol, cafetería, contraseña y estado. No permite autodesactivarse.
+- `GET /api/auditoria?usuario_id=...&entidad=...&accion=...&fecha_desde=...&fecha_hasta=...&limite=...`: bitácora paginada por fecha descendente.
+- `GET /api/dias-inhabiles?periodo_id=...`: días inhábiles del periodo; `POST` y `DELETE` requieren `admin`/`superadmin` y registran auditoría.
+- `GET /api/reportes/periodos/{periodo_id}/pdf?cafeteria_id=...&parcial_id=...`: PDF por periodo con filtro opcional de cafetería y parcial, generado con WeasyPrint.
+
+Configuración desde la interfaz:
+
+- **Periodos** edita nombre, fechas, `max_faltas` y `umbral_alerta`, y muestra los parciales del periodo.
+- **Configuración** edita los horarios de desayuno y comida por cafetería. Los parámetros faciales y de terminal son solo informativos y no se persisten.
+- **Reportes** permite filtrar por periodo, parcial, cafetería y servicio.
+- **Casos** muestra los intentos de verificación fallidos y duplicados; los intentos se conservan en `intentos_verificacion` para auditoría.
 
 Pruebas:
 
