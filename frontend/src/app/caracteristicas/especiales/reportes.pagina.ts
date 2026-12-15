@@ -13,6 +13,8 @@ import {
   Beca,
   Cafeteria,
   FaltaOut,
+  IntentoVerificacion,
+  Parcial,
   Periodo,
   PeriodoCafeteria,
 } from '@nucleo/dominio';
@@ -21,7 +23,9 @@ import {
   BECAS_REPOSITORY,
   CAFETERIAS_REPOSITORY,
   FALTAS_REPOSITORY,
+  INTENTOS_REPOSITORY,
   PERIODOS_REPOSITORY,
+  REPORTES_REPOSITORY,
 } from '@nucleo/repositorios';
 
 const NOMBRE_SERVICIO: Record<number, string> = {
@@ -57,8 +61,11 @@ export class ReportesPagina {
   private readonly becasRepo = inject(BECAS_REPOSITORY);
   private readonly faltasRepo = inject(FALTAS_REPOSITORY);
   private readonly asistenciaRepo = inject(ASISTENCIA_REPOSITORY);
+  private readonly intentosRepo = inject(INTENTOS_REPOSITORY);
+  private readonly reportesRepo = inject(REPORTES_REPOSITORY);
 
   protected readonly cargando = signal(true);
+  protected readonly descargandoPdf = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<string | null>(null);
   protected readonly periodos = signal<Periodo[]>([]);
@@ -66,9 +73,12 @@ export class ReportesPagina {
   protected readonly becas = signal<Beca[]>([]);
   protected readonly faltas = signal<FaltaOut[]>([]);
   protected readonly asistencia = signal<Asistencia[]>([]);
+  protected readonly intentos = signal<IntentoVerificacion[]>([]);
   protected readonly cupos = signal<PeriodoCafeteria[]>([]);
+  protected readonly parciales = signal<Parcial[]>([]);
 
   protected readonly periodoId = signal<number | null>(null);
+  protected readonly parcialId = signal<number | null>(null);
   protected readonly cafeteriaId = signal<number | null>(null);
   protected readonly servicioId = signal<0 | 1 | 2>(0);
 
@@ -110,6 +120,13 @@ export class ReportesPagina {
   protected readonly faltasJustificadas = computed(
     () => this.faltasPeriodo().filter((f) => f.justificada && !f.anulada).length,
   );
+  protected readonly intentosFallidos = computed(() => {
+    const cafeteria = this.cafeteriaId();
+    return this.intentos().filter(
+      (intento) =>
+        intento.resultado !== 'exitoso' && (!cafeteria || intento.cafeteria_id === cafeteria),
+    ).length;
+  });
 
   protected readonly metricas = computed<MetricaMaqueta[]>(() => [
     {
@@ -135,8 +152,8 @@ export class ReportesPagina {
     },
     {
       etiqueta: MENSAJES.reportes.intentosFallidos,
-      valor: '—',
-      detalle: MENSAJES.reportes.intentosPendiente,
+      valor: this.intentosFallidos().toLocaleString('es-MX'),
+      detalle: MENSAJES.reportes.delPeriodo,
       icono: 'incorrecto',
       tono: 'rojo',
     },
@@ -213,24 +230,43 @@ export class ReportesPagina {
       this.becas.set([]);
       this.faltas.set([]);
       this.asistencia.set([]);
+      this.intentos.set([]);
       this.cupos.set([]);
+      this.parciales.set([]);
       return;
     }
-    const [becas, faltas, asistencia, cupos] = await Promise.all([
+    const periodo = this.periodos().find((p) => p.id === id);
+    const [becas, faltas, asistencia, cupos, parciales] = await Promise.all([
       this.becasRepo.listar({ periodo_id: id }),
       this.faltasRepo.listar({ periodo_id: id }),
       this.asistenciaRepo.listar(),
       this.periodosRepo.cafeterias(id),
+      this.periodosRepo.parciales(id),
     ]);
+    this.parciales.set(parciales);
+    const parcial = parciales.find((p) => p.id === this.parcialId());
+    const intentos = await this.intentosRepo.listar({
+      fecha_desde: parcial?.fecha_inicio ?? periodo?.fecha_inicio,
+      fecha_hasta: parcial?.fecha_fin ?? periodo?.fecha_fin,
+      limite: 500,
+    });
     this.becas.set(becas);
     this.faltas.set(faltas);
     this.asistencia.set(asistencia);
+    this.intentos.set(intentos);
     this.cupos.set(cupos);
   }
 
   protected cambiarPeriodo(evento: Event): void {
     const id = Number((evento.target as HTMLSelectElement).value);
     this.periodoId.set(Number.isFinite(id) ? id : null);
+    this.parcialId.set(null);
+    void this.aplicar();
+  }
+
+  protected cambiarParcial(evento: Event): void {
+    const valor = Number((evento.target as HTMLSelectElement).value);
+    this.parcialId.set(Number.isFinite(valor) && valor > 0 ? valor : null);
     void this.aplicar();
   }
 
@@ -261,6 +297,12 @@ export class ReportesPagina {
     const filas: string[][] = [
       ['Reporte SIGBA'],
       ['Periodo', this.periodos().find((p) => p.id === this.periodoId())?.nombre ?? '—'],
+      [
+        'Parcial',
+        this.parcialId()
+          ? String(this.parciales().find((p) => p.id === this.parcialId())?.numero ?? '—')
+          : 'Todos',
+      ],
       ['Cafetería', this.cafeteriaId() ? this.nombreCafeteria()(this.cafeteriaId()!) : 'Todas'],
       ['Servicio', this.servicioId() ? NOMBRE_SERVICIO[this.servicioId()] : 'Ambos'],
       [],
@@ -280,6 +322,31 @@ export class ReportesPagina {
     enlace.click();
     URL.revokeObjectURL(url);
     this.aviso.set(MENSAJES.reportes.exportado);
+  }
+
+  protected async descargarPdf(): Promise<void> {
+    const id = this.periodoId();
+    if (!id || this.descargandoPdf()) return;
+    this.descargandoPdf.set(true);
+    this.error.set(null);
+    this.aviso.set(null);
+    try {
+      const blob = await this.reportesRepo.descargarPdf(id, {
+        cafeteria_id: this.cafeteriaId() ?? undefined,
+        parcial_id: this.parcialId() ?? undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = `reporte-periodo-${id}.pdf`;
+      enlace.click();
+      URL.revokeObjectURL(url);
+      this.aviso.set('Reporte PDF generado.');
+    } catch (e) {
+      this.error.set(e instanceof ApiError ? e.detail : 'No se pudo generar el reporte PDF.');
+    } finally {
+      this.descargandoPdf.set(false);
+    }
   }
 
   protected imprimir(): void {

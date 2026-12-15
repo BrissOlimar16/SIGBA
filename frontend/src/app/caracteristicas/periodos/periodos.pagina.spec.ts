@@ -17,5 +17,9 @@ describe('PeriodosPagina', () => {
     expect(texto).toContain('Periodo prueba');
     expect(texto).toContain('Cafetería 1');
     expect(texto).toContain(MENSAJES.periodos.guardar);
+    expect(texto).toContain(MENSAJES.periodos.guardarPeriodo);
+    expect(texto).toContain(MENSAJES.periodos.parciales);
+    expect(texto).toContain('2026-02-28');
+    expect(texto).toContain(MENSAJES.periodos.crear);
   });
 });

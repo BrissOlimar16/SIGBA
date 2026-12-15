@@ -73,6 +73,8 @@ function firmar(payload: Record<string, unknown>): string {
 
 function b64url(obj: unknown): string {
   const json = JSON.stringify(obj);
-  const b = btoa(unescape(encodeURIComponent(json)));
-  return b.replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const bytes = new TextEncoder().encode(json);
+  let binario = '';
+  for (const byte of bytes) binario += String.fromCharCode(byte);
+  return btoa(binario).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 }

@@ -58,8 +58,9 @@ export class HttpEstudiantesRepository implements EstudiantesRepository {
   async registrarCredencial(id: number, datos: CredencialCreate): Promise<EstudianteOut> {
     return this.req(this.http.post<EstudianteOut>(`${this.base}/${id}/credenciales`, datos));
   }
-  async resolverCredencial(codigo: string): Promise<CredencialResuelta> {
-    const p = new HttpParams().set('codigo', codigo);
+  async resolverCredencial(codigo: string, cafeteriaId?: number): Promise<CredencialResuelta> {
+    let p = new HttpParams().set('codigo', codigo);
+    if (cafeteriaId !== undefined) p = p.set('cafeteria_id', String(cafeteriaId));
     return this.req(
       this.http.get<CredencialResuelta>(`${this.base}/resolver-credencial`, { params: p }),
     );

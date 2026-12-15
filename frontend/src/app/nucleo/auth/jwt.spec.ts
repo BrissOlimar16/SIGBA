@@ -1,3 +1,4 @@
+import { crearTokensMock } from './mock-auth.repository';
 import { decodeJwt, isExpired } from './jwt';
 
 function b64(o: unknown): string {
@@ -13,5 +14,10 @@ describe('jwt', () => {
   it('isExpired', () => {
     expect(isExpired(decodeJwt(token))).toBe(false);
     expect(isExpired({ ...payload, exp: 1 })).toBe(true);
+  });
+  it('decodifica UTF-8 sin escape', () => {
+    const tokens = crearTokensMock('superadmin', 'usuario-ñandú');
+    const payload = decodeJwt(tokens.access_token) as Record<string, unknown> | null;
+    expect(payload?.['username']).toBe('usuario-ñandú');
   });
 });

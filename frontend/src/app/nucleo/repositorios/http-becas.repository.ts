@@ -15,6 +15,8 @@ export class HttpBecasRepository implements BecasRepository {
   async listar(filtros: FiltroBecas | EstatusBeca = {}): Promise<Beca[]> {
     const opciones: FiltroBecas = typeof filtros === 'string' ? { estatus: filtros } : filtros;
     let p = new HttpParams();
+    if (opciones.estudiante_id !== undefined)
+      p = p.set('estudiante_id', String(opciones.estudiante_id));
     if (opciones.periodo_id !== undefined) p = p.set('periodo_id', String(opciones.periodo_id));
     if (opciones.cafeteria_id !== undefined)
       p = p.set('cafeteria_id', String(opciones.cafeteria_id));
@@ -23,7 +25,7 @@ export class HttpBecasRepository implements BecasRepository {
   }
 
   async porEstudiante(estudianteId: number): Promise<Beca[]> {
-    return (await this.listar()).filter((b) => b.estudiante_id === estudianteId);
+    return this.listar({ estudiante_id: estudianteId });
   }
 
   async crear(datos: BecaCreate): Promise<Beca> {

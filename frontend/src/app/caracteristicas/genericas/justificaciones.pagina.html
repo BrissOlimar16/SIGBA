@@ -154,13 +154,6 @@
     </app-panel>
 
     <app-panel [titulo]="MENSAJES.faltas.permisosTitulo">
-      <p
-        class="mx-5 mt-4 rounded-lg bg-info-tinte p-3 text-xs font-semibold text-info-texto"
-        role="status"
-      >
-        {{ MENSAJES.pendienteBackend }} Falta el endpoint para rechazar un permiso; por ahora solo
-        se puede autorizar.
-      </p>
       <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] text-left">
           <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
@@ -185,13 +178,22 @@
                 </td>
                 <td class="px-5 py-4">
                   @if (permiso.estatus === 'pendiente' && auth.esSuperadmin()) {
-                    <app-boton
-                      variante="secundario"
-                      [cargando]="autorizando() === permiso.id"
-                      [deshabilitado]="autorizando() !== null"
-                      (activar)="autorizar(permiso)"
-                      >{{ MENSAJES.faltas.autorizar }}</app-boton
-                    >
+                    <div class="flex flex-wrap gap-1.5">
+                      <app-boton
+                        variante="secundario"
+                        [cargando]="autorizando() === permiso.id"
+                        [deshabilitado]="autorizando() !== null || rechazando() !== null"
+                        (activar)="autorizar(permiso)"
+                        >{{ MENSAJES.faltas.autorizar }}</app-boton
+                      >
+                      <app-boton
+                        variante="peligro"
+                        [cargando]="rechazando() === permiso.id"
+                        [deshabilitado]="autorizando() !== null || rechazando() !== null"
+                        (activar)="rechazar(permiso)"
+                        >{{ MENSAJES.faltas.rechazar }}</app-boton
+                      >
+                    </div>
                   } @else if (permiso.estatus === 'pendiente') {
                     <span class="text-xs text-texto-suave">Requiere superadmin</span>
                   } @else {

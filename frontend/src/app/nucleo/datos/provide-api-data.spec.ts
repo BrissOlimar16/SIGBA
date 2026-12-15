@@ -6,12 +6,21 @@ import {
   ALERTAS_REPOSITORY,
   ASISTENCIA_REPOSITORY,
   AUDITORIA_REPOSITORY,
+  DIAS_INHABILES_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
   FACIAL_REPOSITORY,
+  HttpAlertasRepository,
   HttpAsistenciaRepository,
+  HttpAuditoriaRepository,
+  HttpDiasInhabilesRepository,
   HttpEstudiantesRepository,
   HttpFacialRepository,
+  HttpIntentosRepository,
+  HttpReportesRepository,
   HttpRostrosRepository,
+  HttpUsuariosRepository,
+  INTENTOS_REPOSITORY,
+  REPORTES_REPOSITORY,
   ROSTROS_REPOSITORY,
   USUARIOS_REPOSITORY,
 } from '@nucleo/repositorios';
@@ -32,17 +41,62 @@ describe('provideApiData', () => {
 
   afterEach(() => http.verify());
 
-  it('registra repositorios HTTP y deja vacíos los que no tienen endpoint', async () => {
+  it('registra repositorios HTTP de todos los módulos conectados', async () => {
     expect(TestBed.inject(ESTUDIANTES_REPOSITORY)).toBeInstanceOf(HttpEstudiantesRepository);
     expect(TestBed.inject(ASISTENCIA_REPOSITORY)).toBeInstanceOf(HttpAsistenciaRepository);
+    expect(TestBed.inject(INTENTOS_REPOSITORY)).toBeInstanceOf(HttpIntentosRepository);
     expect(TestBed.inject(FACIAL_REPOSITORY)).toBeInstanceOf(HttpFacialRepository);
     expect(TestBed.inject(ROSTROS_REPOSITORY)).toBeInstanceOf(HttpRostrosRepository);
-    await expect(TestBed.inject(ALERTAS_REPOSITORY).listar()).resolves.toEqual([]);
-    await expect(TestBed.inject(AUDITORIA_REPOSITORY).listar()).resolves.toEqual([]);
+    expect(TestBed.inject(ALERTAS_REPOSITORY)).toBeInstanceOf(HttpAlertasRepository);
+    expect(TestBed.inject(AUDITORIA_REPOSITORY)).toBeInstanceOf(HttpAuditoriaRepository);
+    expect(TestBed.inject(USUARIOS_REPOSITORY)).toBeInstanceOf(HttpUsuariosRepository);
+    expect(TestBed.inject(DIAS_INHABILES_REPOSITORY)).toBeInstanceOf(HttpDiasInhabilesRepository);
+    expect(TestBed.inject(REPORTES_REPOSITORY)).toBeInstanceOf(HttpReportesRepository);
+
+    const alertas = TestBed.inject(ALERTAS_REPOSITORY).listar();
+    http.expectOne('/api/alertas').flush([]);
+    await expect(alertas).resolves.toEqual([]);
+
+    const intentos = TestBed.inject(INTENTOS_REPOSITORY).listar({
+      cafeteria_id: 1,
+      resultado: 'fallido',
+    });
+    http
+      .expectOne(
+        (r) =>
+          r.url === '/api/asistencia/intentos' &&
+          r.params.get('cafeteria_id') === '1' &&
+          r.params.get('resultado') === 'fallido',
+      )
+      .flush([]);
+    await expect(intentos).resolves.toEqual([]);
+
+    const auditoria = TestBed.inject(AUDITORIA_REPOSITORY).listar();
+    http.expectOne('/api/auditoria').flush([]);
+    await expect(auditoria).resolves.toEqual([]);
+
+    const usuarios = TestBed.inject(USUARIOS_REPOSITORY).listar();
+    http.expectOne('/api/usuarios').flush([]);
+    await expect(usuarios).resolves.toEqual([]);
+
     const rostros = TestBed.inject(ROSTROS_REPOSITORY).porEstudiante(1);
     http.expectOne('/api/facial/rostros/1').flush([]);
     await expect(rostros).resolves.toEqual([]);
-    await expect(TestBed.inject(USUARIOS_REPOSITORY).listar()).resolves.toEqual([]);
+
+    const dias = TestBed.inject(DIAS_INHABILES_REPOSITORY).listar(1);
+    http
+      .expectOne((r) => r.url === '/api/dias-inhabiles' && r.params.get('periodo_id') === '1')
+      .flush([]);
+    await expect(dias).resolves.toEqual([]);
+
+    const pdf = TestBed.inject(REPORTES_REPOSITORY).descargarPdf(1, { cafeteria_id: 2 });
+    http
+      .expectOne(
+        (r) =>
+          r.url === '/api/reportes/periodos/1/pdf' && r.params.get('cafeteria_id') === '2',
+      )
+      .flush(BLOB());
+    await expect(pdf).resolves.toBeInstanceOf(Blob);
   });
 
   it('resuelve la credencial por query param', async () => {

@@ -5,12 +5,15 @@ import {
   AUDITORIA_REPOSITORY,
   BECAS_REPOSITORY,
   CAFETERIAS_REPOSITORY,
+  DIAS_INHABILES_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
   FACIAL_REPOSITORY,
   FALTAS_REPOSITORY,
+  INTENTOS_REPOSITORY,
   LISTA_ESPERA_REPOSITORY,
   PERIODOS_REPOSITORY,
   PERMISOS_REPOSITORY,
+  REPORTES_REPOSITORY,
   ROSTROS_REPOSITORY,
   TIPOS_SERVICIO_REPOSITORY,
   USUARIOS_REPOSITORY,
@@ -22,6 +25,7 @@ import {
   MockBecasRepository,
   MockCafeteriasRepository,
   MockFaltasRepository,
+  MockIntentosRepository,
   MockListaEsperaRepository,
   MockPeriodosRepository,
   MockPermisosRepository,
@@ -44,22 +48,48 @@ export function provideMockData(): Provider[] {
       useValue: {
         listar: async () => [],
         marcarAtendida: async () => {
-          throw new Error('pendiente');
+          throw new Error('Sin datos mock de alertas');
+        },
+        confirmarBaja: async () => {
+          throw new Error('Sin datos mock de alertas');
         },
       },
     },
-    { provide: AUDITORIA_REPOSITORY, useValue: { listar: async () => [] } },
+    { provide: AUDITORIA_REPOSITORY, useValue: { listar: async () => [], listarPorEntidad: async () => [] } },
     {
       provide: USUARIOS_REPOSITORY,
       useValue: {
         listar: async () => [],
         obtener: async () => {
-          throw new Error('pendiente');
+          throw new Error('Sin datos mock de usuarios');
         },
+        crear: async () => {
+          throw new Error('Sin datos mock de usuarios');
+        },
+        actualizar: async () => {
+          throw new Error('Sin datos mock de usuarios');
+        },
+      },
+    },
+    {
+      provide: DIAS_INHABILES_REPOSITORY,
+      useValue: {
+        listar: async () => [],
+        crear: async () => {
+          throw new Error('Sin datos mock de días inhábiles');
+        },
+        eliminar: async () => undefined,
+      },
+    },
+    {
+      provide: REPORTES_REPOSITORY,
+      useValue: {
+        descargarPdf: async () => new Blob([], { type: 'application/pdf' }),
       },
     },
     { provide: ROSTROS_REPOSITORY, useValue: { porEstudiante: async () => [] } },
     { provide: FACIAL_REPOSITORY, useClass: MockFacialRepository },
     { provide: ASISTENCIA_REPOSITORY, useClass: MockAsistenciaRepository },
+    { provide: INTENTOS_REPOSITORY, useClass: MockIntentosRepository },
   ];
 }

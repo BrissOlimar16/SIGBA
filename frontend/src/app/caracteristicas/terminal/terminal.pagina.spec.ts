@@ -11,7 +11,6 @@ import { ApiError, CredencialResuelta, Rol, TipoServicioOut } from '@nucleo/domi
 import {
   ASISTENCIA_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
-  FACIAL_REPOSITORY,
   TIPOS_SERVICIO_REPOSITORY,
 } from '@nucleo/repositorios';
 
@@ -73,7 +72,6 @@ function setup(opciones: Opciones = {}) {
     });
   const registrar = vi.spyOn(TestBed.inject(ASISTENCIA_REPOSITORY), 'registrar');
   const contingencia = vi.spyOn(TestBed.inject(ASISTENCIA_REPOSITORY), 'contingencia');
-  const validar = vi.spyOn(TestBed.inject(FACIAL_REPOSITORY), 'validar');
   const tipos = vi.spyOn(TestBed.inject(TIPOS_SERVICIO_REPOSITORY), 'listar');
   if (opciones.tiposServicio) tipos.mockResolvedValue(opciones.tiposServicio);
   const fixture = TestBed.createComponent(TerminalPagina);
@@ -92,7 +90,6 @@ function setup(opciones: Opciones = {}) {
     resolver,
     registrar,
     contingencia,
-    validar,
     tipos,
   };
 }
@@ -162,11 +159,18 @@ describe('TerminalPagina', () => {
     expect(registrar.mock.calls[0][0].cafeteria_id).toBeUndefined();
   });
 
-  it('admin envía la cafetería seleccionada al registrar', async () => {
-    const { c, registrar } = setup({ authEnabled: true, rol: 'admin', requiereFacial: false });
+  it('admin envía la cafetería seleccionada al resolver y registrar', async () => {
+    const { c, resolver, registrar } = setup({
+      authEnabled: true,
+      rol: 'admin',
+      requiereFacial: false,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
     await leerCodigo(c);
     await c.confirmar();
 
+    expect(resolver.mock.calls[0][0]).toBe(CODIGO);
+    expect(resolver.mock.calls[0][1]).toBe(1);
     expect(registrar).toHaveBeenCalledTimes(1);
     expect(registrar.mock.calls[0][0].cafeteria_id).toBe(1);
   });
@@ -204,7 +208,7 @@ describe('TerminalPagina', () => {
     await c.procesar(new Event('submit', { bubbles: true }));
     fixture.detectChanges();
 
-    expect(resolver).toHaveBeenCalledWith(CODIGO);
+    expect(resolver.mock.calls[0][0]).toBe(CODIGO);
     expect(raiz.querySelector('[data-prueba="confirmacion"]')?.textContent).toContain(
       'María Fernanda',
     );
@@ -256,20 +260,15 @@ describe('TerminalPagina', () => {
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('sin-conexion');
   });
 
-  it('confirma con rostro y registra asistencia multipart', async () => {
-    const { fixture, raiz, c, camara, validar, registrar } = setup();
+  it('confirma con rostro y registra asistencia una sola vez', async () => {
+    const { fixture, raiz, c, camara, registrar } = setup();
     activarCamaraConFotograma(camara, 'data:image/jpeg;base64,eA==');
-    validar.mockResolvedValueOnce('exitoso');
     await leerCodigo(c);
     await c.confirmar();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(validar).toHaveBeenCalledWith({
-      codigo_lector: CODIGO,
-      estudiante_id: 1,
-      fotograma: 'data:image/jpeg;base64,eA==',
-    });
+    expect(registrar).toHaveBeenCalledTimes(1);
     expect(registrar).toHaveBeenCalledWith(
       expect.objectContaining({
         estudiante_id: 1,
@@ -285,26 +284,28 @@ describe('TerminalPagina', () => {
     expect(raiz.textContent).toContain(MENSAJES.terminal.desayunoRegistrado);
   });
 
-  it('un rostro duplicado muestra aviso y no registra asistencia', async () => {
-    const { fixture, raiz, c, camara, validar, registrar } = setup();
+  it('un rostro duplicado muestra aviso', async () => {
+    const { fixture, raiz, c, camara, registrar } = setup();
     activarCamaraConFotograma(camara, 'data:image/jpeg;base64,eA==');
-    validar.mockResolvedValueOnce('duplicado');
+    registrar.mockRejectedValueOnce(
+      new ApiError(409, 'Asistencia duplicada para la beca, fecha y tipo de servicio'),
+    );
     await leerCodigo(c);
     await c.confirmar();
     fixture.detectChanges();
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('aviso');
-    expect(registrar).not.toHaveBeenCalled();
+    expect(registrar).toHaveBeenCalledTimes(1);
   });
 
   it('un rostro no coincidente muestra rechazo', async () => {
-    const { fixture, raiz, c, camara, validar, registrar } = setup();
+    const { fixture, raiz, c, camara, registrar } = setup();
     activarCamaraConFotograma(camara, 'data:image/jpeg;base64,eA==');
-    validar.mockResolvedValueOnce('fallido');
+    registrar.mockRejectedValueOnce(new ApiError(422, 'Verificación facial fallida'));
     await leerCodigo(c);
     await c.confirmar();
     fixture.detectChanges();
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('rechazo');
-    expect(registrar).not.toHaveBeenCalled();
+    expect(registrar).toHaveBeenCalledTimes(1);
   });
 
   it('sin cámara ofrece contingencia con motivo obligatorio', async () => {
@@ -373,18 +374,17 @@ describe('TerminalPagina', () => {
   });
 
   it('con validación facial desactivada registra por credencial', async () => {
-    const { c, validar, registrar } = setup({ requiereFacial: false });
+    const { c, registrar } = setup({ requiereFacial: false });
     await leerCodigo(c);
     await c.confirmar();
-    expect(validar).not.toHaveBeenCalled();
     expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ metodo: 'credencial' }));
     expect(c.estadoFacial()).toBe('omitido');
   });
 
-  it('un error de validación permite reintentar la confirmación', async () => {
-    const { fixture, raiz, c, camara, validar, registrar } = setup();
+  it('un error de registro permite reintentar la confirmación', async () => {
+    const { fixture, raiz, c, camara, registrar } = setup();
     activarCamaraConFotograma(camara, 'data:image/jpeg;base64,eA==');
-    validar.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('exitoso');
+    registrar.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce({} as never);
     await leerCodigo(c);
 
     await c.confirmar();
@@ -395,7 +395,7 @@ describe('TerminalPagina', () => {
     await c.confirmar();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(registrar).toHaveBeenCalledTimes(2);
     expect(raiz.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('aprobado');
   });
 

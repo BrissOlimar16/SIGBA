@@ -87,6 +87,7 @@ export class MockEstudiantesRepository implements EstudiantesRepository {
         estatus: 'activa',
         fecha_activacion: new Date().toISOString(),
         fecha_cancelacion: null,
+        fecha_finalizacion: null,
         motivo: null,
       },
       lista_espera_id: null,
@@ -121,7 +122,7 @@ export class MockEstudiantesRepository implements EstudiantesRepository {
     return clone(this.data[idx]);
   }
 
-  async resolverCredencial(codigo: string): Promise<CredencialResuelta> {
+  async resolverCredencial(codigo: string, _cafeteriaId?: number): Promise<CredencialResuelta> {
     await tick();
     const encontrado = this.data.find((e) => e.codigo_lector === codigo && e.activo);
     if (!encontrado) throw new ApiError(404, 'Credencial no encontrada o inactiva');

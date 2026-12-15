@@ -4,14 +4,38 @@
     <p class="mt-1 text-sm text-texto-suave">{{ MENSAJES.periodos.descripcion }}</p>
   </div>
 
+  <app-panel [titulo]="MENSAJES.periodos.nuevo">
+    <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-6">
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto lg:col-span-2">
+        Nombre
+        <input class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="nuevoNombre()" (input)="nuevoNombre.set($any($event.target).value)" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        Inicio
+        <input type="date" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="nuevoInicio()" (input)="nuevoInicio.set($any($event.target).value)" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        Fin
+        <input type="date" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="nuevoFin()" (input)="nuevoFin.set($any($event.target).value)" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.periodos.faltas }}
+        <input type="number" min="1" max="100" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="nuevoMaxFaltas()" (input)="nuevoMaxFaltas.set($any($event.target).valueAsNumber || 1)" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+        {{ MENSAJES.periodos.umbral }}
+        <input type="number" min="1" max="100" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="nuevoUmbral()" (input)="nuevoUmbral.set($any($event.target).valueAsNumber || 1)" />
+      </label>
+      <div class="flex items-end lg:col-span-6">
+        <app-boton [cargando]="creando()" [deshabilitado]="creando()" (activar)="crearPeriodo()">{{ MENSAJES.periodos.crear }}</app-boton>
+      </div>
+    </div>
+  </app-panel>
+
   <div class="rounded-tarjeta border border-borde bg-superficie p-4 shadow-card">
     <label class="flex max-w-sm flex-col gap-1 text-sm font-semibold text-texto">
       {{ MENSAJES.periodos.periodo }}
-      <select
-        class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal"
-        [value]="seleccionado() ?? ''"
-        (change)="cambiarPeriodo($event)"
-      >
+      <select class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="seleccionado() ?? ''" (change)="cambiarPeriodo($event)">
         @for (p of periodos(); track p.id) {
           <option [value]="p.id">{{ p.nombre }}</option>
         }
@@ -25,10 +49,14 @@
     <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
   } @else if (periodo(); as p) {
     <app-panel [titulo]="p.nombre">
-      <div accion>
-        <app-distintivo-estado [tipo]="p.activo ? 'activa' : 'finalizada'">{{
-          p.activo ? MENSAJES.periodos.activo : MENSAJES.periodos.cerrado
-        }}</app-distintivo-estado>
+      <div accion class="flex items-center gap-2">
+        <app-distintivo-estado [tipo]="p.activo ? 'activa' : 'finalizada'">{{ estadoPeriodo() }}</app-distintivo-estado>
+        @if (esSuperadmin() && !p.activo && !p.cerrado_en) {
+          <app-boton variante="secundario" [cargando]="activando()" [deshabilitado]="activando() || cerrando()" (activar)="activarPeriodo()">{{ MENSAJES.periodos.activar }}</app-boton>
+        }
+        @if (esSuperadmin() && p.activo) {
+          <app-boton variante="peligro" [cargando]="cerrando()" [deshabilitado]="activando() || cerrando()" (activar)="cerrarPeriodo()">{{ MENSAJES.periodos.cerrar }}</app-boton>
+        }
       </div>
       <div class="grid grid-cols-1 gap-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
@@ -43,19 +71,118 @@
           <p class="text-texto-suave">{{ MENSAJES.periodos.umbral }}</p>
           <p class="font-semibold text-texto">{{ p.umbral_alerta }}</p>
         </div>
+        @if (p.cerrado_en) {
+          <div>
+            <p class="text-texto-suave">Cerrado en</p>
+            <p class="font-semibold text-texto">{{ p.cerrado_en }}</p>
+          </div>
+        }
       </div>
     </app-panel>
 
     @if (aviso()) {
-      <p class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">
-        {{ aviso() }}
-      </p>
+      <p class="rounded-lg bg-exito-tinte p-3 text-sm text-exito-texto" role="status">{{ aviso() }}</p>
+    }
+    @if (cerrado()) {
+      <p class="rounded-lg bg-fondo p-3 text-sm text-texto-suave" role="status">{{ MENSAJES.periodos.soloLectura }}</p>
     }
 
-    <p class="rounded-lg bg-info-tinte p-3 text-sm font-semibold text-info-texto" role="status">
-      {{ MENSAJES.pendienteBackend }} Falta el PATCH de periodos para editar fechas, máximo de
-      faltas y umbral del periodo.
-    </p>
+    <app-panel [titulo]="MENSAJES.periodos.guardarPeriodo">
+      <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5">
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto lg:col-span-2">
+          Nombre
+          <input class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="nombre()" (input)="nombre.set($any($event.target).value)" [disabled]="cerrado()" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          Inicio
+          <input type="date" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="fechaInicio()" (input)="fechaInicio.set($any($event.target).value)" [disabled]="cerrado()" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          Fin
+          <input type="date" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="fechaFin()" (input)="fechaFin.set($any($event.target).value)" [disabled]="cerrado()" />
+        </label>
+        <div class="flex items-end">
+          <app-boton [cargando]="guardandoPeriodo()" [deshabilitado]="guardandoPeriodo() || cerrado()" (activar)="guardarPeriodo()">{{ MENSAJES.periodos.guardarPeriodo }}</app-boton>
+        </div>
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.periodos.faltas }}
+          <input type="number" min="1" max="100" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="maxFaltas()" (input)="actualizarNumero($event)" [disabled]="cerrado()" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+          {{ MENSAJES.periodos.umbral }}
+          <input type="number" min="1" max="100" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="umbral()" (input)="actualizarUmbral($event)" [disabled]="cerrado()" />
+        </label>
+      </div>
+    </app-panel>
+
+    <app-panel [titulo]="MENSAJES.periodos.parciales">
+      @if (!cerrado()) {
+        <div class="grid grid-cols-1 gap-4 border-b border-borde p-5 sm:grid-cols-4">
+          <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+            {{ MENSAJES.periodos.numeroParcial }}
+            <input type="number" min="1" max="3" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="parcialNumero()" (input)="parcialNumero.set($any($event.target).valueAsNumber || 1)" />
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+            {{ MENSAJES.periodos.inicioParcial }}
+            <input type="date" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="parcialInicio()" (input)="parcialInicio.set($any($event.target).value)" />
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold text-texto">
+            {{ MENSAJES.periodos.finParcial }}
+            <input type="date" class="h-10 rounded-control border border-borde-control bg-superficie px-3 font-normal" [value]="parcialFin()" (input)="parcialFin.set($any($event.target).value)" />
+          </label>
+          <div class="flex items-end">
+            <app-boton [cargando]="guardandoParcial() && editandoParcial() === null" [deshabilitado]="guardandoParcial()" (activar)="crearParcial()">{{ MENSAJES.periodos.agregarParcial }}</app-boton>
+          </div>
+        </div>
+      }
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] text-left">
+          <thead class="bg-fondo text-[11px] uppercase tracking-wider text-texto-suave">
+            <tr>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.periodos.parcial }}</th>
+              <th class="px-5 py-3 font-bold" scope="col">{{ MENSAJES.periodos.fechas }}</th>
+              @if (!cerrado()) { <th class="px-5 py-3 font-bold" scope="col"></th> }
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-borde">
+            @for (parcial of parciales(); track parcial.id) {
+              <tr>
+                <td class="px-5 py-4 text-sm font-semibold text-texto">
+                  @if (editandoParcial() === parcial.id && borradorParcial(); as borrador) {
+                    <input type="number" min="1" max="3" class="h-9 w-20 rounded-control border border-borde-control bg-superficie px-2 font-normal" [value]="borrador.numero" (input)="cambiarBorradorParcial('numero', $event)" />
+                  } @else { {{ parcial.numero }} }
+                </td>
+                <td class="px-5 py-4 text-sm text-texto-suave">
+                  @if (editandoParcial() === parcial.id && borradorParcial(); as borrador) {
+                    <div class="flex gap-2">
+                      <input type="date" class="h-9 rounded-control border border-borde-control bg-superficie px-2 font-normal" [value]="borrador.fecha_inicio" (input)="cambiarBorradorParcial('fecha_inicio', $event)" />
+                      <input type="date" class="h-9 rounded-control border border-borde-control bg-superficie px-2 font-normal" [value]="borrador.fecha_fin" (input)="cambiarBorradorParcial('fecha_fin', $event)" />
+                    </div>
+                  } @else { {{ parcial.fecha_inicio }} — {{ parcial.fecha_fin }} }
+                </td>
+                @if (!cerrado()) {
+                  <td class="px-5 py-4">
+                    <div class="flex gap-2">
+                      @if (editandoParcial() === parcial.id) {
+                        <app-boton variante="secundario" [cargando]="guardandoParcial()" (activar)="guardarParcial(parcial)">{{ MENSAJES.periodos.editarParcial }}</app-boton>
+                        <app-boton variante="fantasma" (activar)="cancelarEdicionParcial()">{{ MENSAJES.comun.cancelar }}</app-boton>
+                      } @else {
+                        <app-boton variante="fantasma" (activar)="editarParcial(parcial)">Editar</app-boton>
+                        <app-boton variante="peligro" [deshabilitado]="guardandoParcial()" (activar)="eliminarParcial(parcial)">{{ MENSAJES.periodos.eliminarParcial }}</app-boton>
+                      }
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td class="px-5 py-8 text-center text-sm text-texto-suave" [attr.colspan]="cerrado() ? 2 : 3">{{ MENSAJES.periodos.sinParciales }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-panel>
 
     <app-panel [titulo]="MENSAJES.periodos.titulo">
       <div class="overflow-x-auto">
@@ -71,39 +198,18 @@
           <tbody class="divide-y divide-borde">
             @for (cupo of cupos(); track cupo.cafeteria_id) {
               <tr>
-                <td class="px-5 py-4 text-sm font-semibold text-texto">
-                  {{ nombreCafeteria()(cupo.cafeteria_id) }}
-                </td>
-                <td class="px-5 py-4 text-sm text-texto-suave">
-                  {{ ocupados().get(cupo.cafeteria_id) ?? 0 }} / {{ cupo.cupo }}
+                <td class="px-5 py-4 text-sm font-semibold text-texto">{{ nombreCafeteria()(cupo.cafeteria_id) }}</td>
+                <td class="px-5 py-4 text-sm text-texto-suave">{{ ocupados().get(cupo.cafeteria_id) ?? 0 }} / {{ cupo.cupo }}</td>
+                <td class="px-5 py-4">
+                  <input type="number" min="0" class="h-10 w-28 rounded-control border border-borde-control bg-superficie px-3 text-sm outline-none focus:border-primario" [value]="valorCupo(cupo)" (input)="actualizarBorrador(cupo.cafeteria_id, $event)" [disabled]="cerrado()" [attr.aria-label]="MENSAJES.periodos.cupo + ' ' + nombreCafeteria()(cupo.cafeteria_id)" />
                 </td>
                 <td class="px-5 py-4">
-                  <input
-                    type="number"
-                    min="0"
-                    class="h-10 w-28 rounded-control border border-borde-control bg-superficie px-3 text-sm outline-none focus:border-primario"
-                    [value]="valorCupo(cupo)"
-                    (input)="actualizarBorrador(cupo.cafeteria_id, $event)"
-                    [attr.aria-label]="
-                      MENSAJES.periodos.cupo + ' ' + nombreCafeteria()(cupo.cafeteria_id)
-                    "
-                  />
-                </td>
-                <td class="px-5 py-4">
-                  <app-boton
-                    variante="secundario"
-                    [cargando]="guardando() === cupo.cafeteria_id"
-                    [deshabilitado]="guardando() !== null"
-                    (activar)="guardar(cupo)"
-                    >{{ MENSAJES.periodos.guardar }}</app-boton
-                  >
+                  <app-boton variante="secundario" [cargando]="guardando() === cupo.cafeteria_id" [deshabilitado]="guardando() !== null || cerrado()" (activar)="guardar(cupo)">{{ MENSAJES.periodos.guardar }}</app-boton>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td class="px-5 py-8 text-center text-sm text-texto-suave" colspan="4">
-                  {{ MENSAJES.periodos.sinConfigurar }}
-                </td>
+                <td class="px-5 py-8 text-center text-sm text-texto-suave" colspan="4">{{ MENSAJES.periodos.sinConfigurar }}</td>
               </tr>
             }
           </tbody>
