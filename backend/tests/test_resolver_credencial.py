@@ -122,3 +122,29 @@ def test_resolver_credencial_409_otra_cafeteria(client, db, usuario_cafeteria):
         headers=headers,
     )
     assert respuesta.status_code == 409
+
+
+def test_resolver_admin_usa_cafeteria_seleccionada(client, db, superadmin):
+    sufijo = uuid4().hex[:8]
+    cafeteria_a = modelos.Cafeteria(nombre=f"Cafetería A {sufijo}")
+    cafeteria_b = modelos.Cafeteria(nombre=f"Cafetería B {sufijo}")
+    db.add_all([cafeteria_a, cafeteria_b])
+    db.flush()
+    contexto = _contexto(db, cafeteria=cafeteria_a)
+    headers = _headers(client, superadmin.username)
+
+    valida = client.get(
+        "/api/estudiantes/resolver-credencial",
+        params={"codigo": contexto.codigo, "cafeteria_id": cafeteria_a.id},
+        headers=headers,
+    )
+    assert valida.status_code == 200, valida.text
+    assert valida.json()["cafeteria_id"] == cafeteria_a.id
+
+    otra = client.get(
+        "/api/estudiantes/resolver-credencial",
+        params={"codigo": contexto.codigo, "cafeteria_id": cafeteria_b.id},
+        headers=headers,
+    )
+    assert otra.status_code == 409
+    assert otra.json()["detail"]["cafeteria_id"] == cafeteria_b.id

@@ -1,0 +1,33 @@
+meta {
+  name: Crear usuario
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/usuarios
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "username": "qa-{{qaSufijo}}",
+    "password": "qa-password-2026",
+    "nombre": "Usuario QA",
+    "rol": "admin",
+    "activo": true
+  }
+}
+
+tests {
+  test("Usuario creado", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().username).to.equal("qa-{{qaSufijo}}");
+  });
+}

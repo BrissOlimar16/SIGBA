@@ -1,8 +1,9 @@
 import { InjectionToken } from '@angular/core';
-import { Auditoria } from '@nucleo/dominio';
+import { Auditoria, FiltroAuditoria } from '@nucleo/dominio';
 
-/** `auditoria` se escribe; lectura API pendiente. */
+/** `GET /api/auditoria` con filtros opcionales. */
 export interface AuditoriaRepository {
-  listar(entidad?: string): Promise<Auditoria[]>;
+  listar(filtros?: FiltroAuditoria): Promise<Auditoria[]>;
+  listarPorEntidad(entidad?: string): Promise<Auditoria[]>;
 }
 export const AUDITORIA_REPOSITORY = new InjectionToken<AuditoriaRepository>('AUDITORIA_REPOSITORY');

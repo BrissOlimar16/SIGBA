@@ -28,13 +28,18 @@ async function setup(rol: Rol) {
     id,
     estatus: 'autorizado' as const,
   }));
+  const rechazar = vi.fn(async (id: number) => ({
+    ...PERMISO,
+    id,
+    estatus: 'rechazado' as const,
+  }));
   TestBed.configureTestingModule({
     imports: [JustificacionesPagina],
     providers: [
       ...provideAuth(),
       {
         provide: PERMISOS_REPOSITORY,
-        useValue: { listar: async () => [PERMISO], crear: vi.fn(), autorizar },
+        useValue: { listar: async () => [PERMISO], crear: vi.fn(), autorizar, rechazar },
       },
       {
         provide: FALTAS_REPOSITORY,
@@ -77,6 +82,7 @@ async function setup(rol: Rol) {
     fixture,
     raiz: fixture.nativeElement as HTMLElement,
     autorizar,
+    rechazar,
     auth: TestBed.inject(AuthService),
   };
 }
@@ -85,11 +91,13 @@ describe('JustificacionesPagina', () => {
   beforeEach(() => sessionStorage.clear());
 
   it('un admin ve los permisos pero no el botón Autorizar', async () => {
-    const { raiz, autorizar, auth } = await setup('admin');
+    const { raiz, autorizar, rechazar, auth } = await setup('admin');
     expect(auth.esSuperadmin()).toBe(false);
     expect(raiz.textContent).toContain('Enfermedad');
     expect(raiz.textContent).not.toContain('Autorizar');
+    expect(raiz.textContent).not.toContain('Rechazar');
     expect(autorizar).not.toHaveBeenCalled();
+    expect(rechazar).not.toHaveBeenCalled();
   });
 
   it('un superadmin puede autorizar un permiso pendiente', async () => {
@@ -103,5 +111,18 @@ describe('JustificacionesPagina', () => {
     fixture.detectChanges();
     expect(autorizar).toHaveBeenCalledWith(7);
     expect(raiz.textContent).toContain('autorizado');
+  });
+
+  it('un superadmin puede rechazar un permiso pendiente', async () => {
+    const { fixture, raiz, rechazar } = await setup('superadmin');
+    const boton = [...raiz.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Rechazar'),
+    );
+    expect(boton).toBeTruthy();
+    boton?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(rechazar).toHaveBeenCalledWith(7);
+    expect(raiz.textContent).toContain('rechazado');
   });
 });

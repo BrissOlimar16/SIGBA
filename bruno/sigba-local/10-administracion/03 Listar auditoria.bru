@@ -1,0 +1,20 @@
+meta {
+  name: Listar auditoría
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/auditoria?limite=50
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Bitácora devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.an("array");
+  });
+}

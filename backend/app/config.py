@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     superadmin_nombre: str | None = None
     cors_origins: str = "https://localhost"
     tz: str = "America/Mexico_City"
+    scheduler_enabled: bool = True
     models_dir: str = "/app/models"
     face_match_threshold: float = 0.50
     liveness_logit_threshold: float = 0.0

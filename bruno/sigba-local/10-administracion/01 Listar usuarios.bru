@@ -1,0 +1,29 @@
+meta {
+  name: Listar usuarios
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/usuarios
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const usuarios = res.getBody();
+    const admin = usuarios.find(function(item) {
+      return item.rol === "admin";
+    });
+    if (admin) bru.setVar("usuarioAdminId", admin.id);
+  }
+}
+
+tests {
+  test("Listado de usuarios devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

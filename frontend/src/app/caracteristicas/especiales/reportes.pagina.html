@@ -8,7 +8,7 @@
         ><app-icono nombre="reportes" [tamano]="16" />{{ MENSAJES.reportes.imprimir }}</app-boton
       >
     </div>
-    <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
+    <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 sm:p-5">
       <select
         class="h-10 rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto"
         aria-label="Periodo"
@@ -17,6 +17,17 @@
       >
         @for (p of periodos(); track p.id) {
           <option [value]="p.id">{{ p.nombre }}</option>
+        }
+      </select>
+      <select
+        class="h-10 rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto"
+        aria-label="Parcial"
+        [value]="parcialId() ?? ''"
+        (change)="cambiarParcial($event)"
+      >
+        <option value="">{{ MENSAJES.periodos.parciales }}: todos</option>
+        @for (p of parciales(); track p.id) {
+          <option [value]="p.id">{{ MENSAJES.periodos.parcial }} {{ p.numero }}</option>
         }
       </select>
       <select
@@ -103,6 +114,13 @@
 
       <app-panel [titulo]="MENSAJES.reportes.descargas" [subtitulo]="MENSAJES.reportes.delPeriodo">
         <div class="space-y-3 p-5">
+          <app-boton
+            clase="w-full justify-start"
+            [cargando]="descargandoPdf()"
+            (activar)="descargarPdf()"
+          >
+            <app-icono nombre="descargar" [tamano]="16" />{{ MENSAJES.reportes.pdf }}
+          </app-boton>
           <app-boton variante="secundario" clase="w-full justify-start" (activar)="exportarCsv()">
             <app-icono nombre="tabla" [tamano]="16" />{{ MENSAJES.reportes.csv }}
           </app-boton>

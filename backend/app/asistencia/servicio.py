@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import modelos
+from app.config import settings
 from app.modelos import EstatusBeca, Rol
 
 
@@ -47,6 +49,44 @@ def exigir_beca_vigente(
             detalle["codigo_lector"] = codigo_lector
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detalle)
     return beca
+
+
+def hora_actual() -> time:
+    return datetime.now(ZoneInfo(settings.tz)).time()
+
+
+def horario_servicio(
+    db: Session, cafeteria_id: int, tipo_servicio_id: int
+) -> tuple[time, time] | None:
+    horario = db.get(modelos.HorarioCafeteria, (cafeteria_id, tipo_servicio_id))
+    if horario is not None:
+        return horario.hora_inicio, horario.hora_fin
+    tipo = db.get(modelos.TipoServicio, tipo_servicio_id)
+    if tipo is None:
+        return None
+    return tipo.hora_inicio, tipo.hora_fin
+
+
+def exigir_horario(
+    db: Session,
+    cafeteria_id: int,
+    tipo_servicio_id: int,
+    ahora: time | None = None,
+) -> None:
+    horario = horario_servicio(db, cafeteria_id, tipo_servicio_id)
+    if horario is None:
+        return
+    inicio, fin = horario
+    actual = ahora or hora_actual()
+    if not inicio <= actual <= fin:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "mensaje": "Fuera del horario de servicio de la cafetería",
+                "hora_inicio": inicio.strftime("%H:%M"),
+                "hora_fin": fin.strftime("%H:%M"),
+            },
+        )
 
 
 def consentimiento_v1(db: Session, estudiante_id: int) -> modelos.Consentimiento:

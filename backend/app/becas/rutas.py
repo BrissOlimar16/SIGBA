@@ -82,6 +82,7 @@ def promover_lista_espera(
 
 @router.get("/becas", response_model=list[BecaOut])
 def listar_becas(
+    estudiante_id: int | None = None,
     periodo_id: int | None = None,
     cafeteria_id: int | None = None,
     estatus: EstatusBeca | None = None,
@@ -91,6 +92,8 @@ def listar_becas(
     consulta = db.query(modelos.Beca)
     if usuario.rol == Rol.cafeteria:
         consulta = consulta.filter(modelos.Beca.cafeteria_id == usuario.cafeteria_id)
+    if estudiante_id is not None:
+        consulta = consulta.filter(modelos.Beca.estudiante_id == estudiante_id)
     if periodo_id is not None:
         consulta = consulta.filter(modelos.Beca.periodo_id == periodo_id)
     if cafeteria_id is not None:

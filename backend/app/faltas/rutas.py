@@ -6,21 +6,35 @@ from sqlalchemy.orm import Session
 from app import modelos
 from app.database import get_db
 from app.dependencias import require_roles
-from app.esquemas import FaltaOut, PermisoCreate, PermisoOut
+from app.esquemas import (
+    FaltaOut,
+    GeneracionFaltasOut,
+    MensajeOut,
+    PermisoCreate,
+    PermisoOut,
+)
+from app.faltas.servicio import generar_faltas
 from app.modelos import EstatusPermiso, Rol
 
 faltas_router = APIRouter(prefix="/api/faltas", tags=["faltas"])
 permisos_router = APIRouter(prefix="/api/permisos", tags=["permisos"])
 
 
-def _auditar(db: Session, usuario_id: int, accion: str, entidad: str, entidad_id: int) -> None:
+def _auditar(
+    db: Session,
+    usuario_id: int,
+    accion: str,
+    entidad: str,
+    entidad_id: int,
+    detalle: dict | None = None,
+) -> None:
     db.add(
         modelos.Auditoria(
             usuario_id=usuario_id,
             accion=accion,
             entidad=entidad,
             entidad_id=entidad_id,
-            detalle={},
+            detalle=detalle or {},
         )
     )
 
@@ -46,6 +60,53 @@ def listar_faltas(
     if fecha_hasta is not None:
         consulta = consulta.filter(modelos.Falta.fecha <= fecha_hasta)
     return consulta.order_by(modelos.Falta.fecha.desc()).all()
+
+
+@faltas_router.post("/generar", response_model=GeneracionFaltasOut)
+def generar_faltas_dia(
+    tipo_servicio_id: int,
+    fecha: date | None = None,
+    cafeteria_id: int | None = None,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> GeneracionFaltasOut:
+    objetivo = fecha or date.today()
+    try:
+        resultado = generar_faltas(db, objetivo, tipo_servicio_id, cafeteria_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    db.commit()
+    return GeneracionFaltasOut(
+        fecha=resultado.fecha,
+        tipo_servicio_id=resultado.tipo_servicio_id,
+        faltas_creadas=resultado.faltas_creadas,
+        alertas_creadas=resultado.alertas_creadas,
+        becas_pendientes_baja=resultado.becas_pendientes_baja,
+    )
+
+
+@faltas_router.post("/anular-dia", response_model=MensajeOut)
+def anular_faltas_dia(
+    fecha: date,
+    motivo: str,
+    tipo_servicio_id: int | None = None,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin, Rol.admin)),
+) -> MensajeOut:
+    consulta = db.query(modelos.Falta).filter(
+        modelos.Falta.fecha == fecha,
+        modelos.Falta.anulada.is_(False),
+    )
+    if tipo_servicio_id is not None:
+        consulta = consulta.filter(modelos.Falta.tipo_servicio_id == tipo_servicio_id)
+    faltas = consulta.all()
+    for falta in faltas:
+        falta.anulada = True
+        falta.motivo_anulacion = motivo
+        falta.anulada_por = usuario.id
+        _auditar(db, usuario.id, "anular_falta", "faltas", falta.id)
+    db.commit()
+    return MensajeOut(mensaje=f"Se anularon {len(faltas)} faltas del {fecha.isoformat()}")
 
 
 @faltas_router.post("/{falta_id}/anular", response_model=FaltaOut)
@@ -144,3 +205,30 @@ def autorizar_permiso_ruta(
     usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin)),
 ) -> modelos.Permiso:
     return autorizar_permiso(db, permiso_id, usuario.id)
+
+
+@permisos_router.post("/{permiso_id}/rechazar", response_model=PermisoOut)
+def rechazar_permiso(
+    permiso_id: int,
+    db: Session = Depends(get_db),
+    usuario: modelos.Usuario = Depends(require_roles(Rol.superadmin)),
+) -> modelos.Permiso:
+    permiso = db.get(modelos.Permiso, permiso_id)
+    if permiso is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Permiso no encontrado")
+    if permiso.estatus != EstatusPermiso.pendiente:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El permiso no está pendiente",
+        )
+
+    permiso.estatus = EstatusPermiso.rechazado
+    _auditar(
+        db,
+        usuario.id,
+        "rechazar_permiso",
+        "permisos",
+        permiso.id,
+        {"falta_id": permiso.falta_id},
+    )
+    return permiso

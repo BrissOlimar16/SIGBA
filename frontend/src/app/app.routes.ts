@@ -94,20 +94,18 @@ export const routes: Routes = [
       {
         path: 'bajas-alertas',
         title: 'Bajas y alertas · SIGBA',
-        data: { pagina: 'Bajas y alertas', roles: rolesDeRuta('/admin/bajas-alertas') },
+        data: { roles: rolesDeRuta('/admin/bajas-alertas') },
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
+          import('./caracteristicas/alertas/alertas.pagina').then(
+            (modulo) => modulo.AlertasPagina,
           ),
       },
       {
         path: 'casos',
         title: 'Casos · SIGBA',
-        data: { pagina: 'Casos', roles: rolesDeRuta('/admin/casos') },
+        data: { roles: rolesDeRuta('/admin/casos') },
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
-          ),
+          import('./caracteristicas/casos/casos.pagina').then((modulo) => modulo.CasosPagina),
       },
       {
         path: 'justificaciones',
@@ -148,10 +146,10 @@ export const routes: Routes = [
       {
         path: 'usuarios',
         title: 'Usuarios · SIGBA',
-        data: { pagina: 'Usuarios', roles: rolesDeRuta('/admin/usuarios') },
+        data: { roles: rolesDeRuta('/admin/usuarios') },
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
+          import('./caracteristicas/usuarios/usuarios.pagina').then(
+            (modulo) => modulo.UsuariosPagina,
           ),
       },
       {
@@ -166,10 +164,10 @@ export const routes: Routes = [
       {
         path: 'bitacora',
         title: 'Bitácora · SIGBA',
-        data: { pagina: 'Bitácora', roles: rolesDeRuta('/admin/bitacora') },
+        data: { roles: rolesDeRuta('/admin/bitacora') },
         loadComponent: () =>
-          import('./caracteristicas/genericas/pagina-generica').then(
-            (modulo) => modulo.PaginaGenerica,
+          import('./caracteristicas/auditoria/auditoria.pagina').then(
+            (modulo) => modulo.AuditoriaPagina,
           ),
       },
     ],

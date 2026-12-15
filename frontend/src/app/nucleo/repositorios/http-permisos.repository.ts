@@ -26,6 +26,10 @@ export class HttpPermisosRepository implements PermisosRepository {
     return this.req(this.http.post<PermisoOut>(`${this.base}/${id}/autorizar`, {}));
   }
 
+  async rechazar(id: number): Promise<PermisoOut> {
+    return this.req(this.http.post<PermisoOut>(`${this.base}/${id}/rechazar`, {}));
+  }
+
   private async req<T>(o$: Observable<T>): Promise<T> {
     try {
       return await firstValueFrom(o$);

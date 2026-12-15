@@ -5,12 +5,20 @@ export function decodeJwt(token: string): AccessTokenPayload | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
-    const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
-    const payload = JSON.parse(decodeURIComponent(escape(json))) as AccessTokenPayload;
+    const payload = JSON.parse(
+      new TextDecoder().decode(base64UrlToBytes(parts[1])),
+    ) as AccessTokenPayload;
     return payload;
   } catch {
     return null;
   }
+}
+
+function base64UrlToBytes(segmento: string): Uint8Array {
+  const base64 = segmento.replace(/-/g, '+').replace(/_/g, '/');
+  const relleno = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+  const binario = atob(relleno);
+  return Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0));
 }
 
 export function isExpired(payload: AccessTokenPayload | null): boolean {

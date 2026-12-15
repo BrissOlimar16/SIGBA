@@ -106,6 +106,6 @@ export class CascaronAdmin {
     if (url.startsWith('/admin/alumnos/nuevo')) return 'Registrar alumno';
     if (/\/admin\/alumnos\/\d+/.test(url)) return MENSAJES.alumnos.detalle;
     const ruta = this.navegacion().find((e) => url.startsWith(e.ruta));
-    return ruta?.etiqueta ?? MENSAJES.tituloPendiente;
+    return ruta?.etiqueta ?? MENSAJES.layout.tituloPendiente;
   }
 }

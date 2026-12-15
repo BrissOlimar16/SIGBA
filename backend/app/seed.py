@@ -6,6 +6,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.modelos import (
     Cafeteria,
+    HorarioCafeteria,
     NombreServicio,
     Periodo,
     PeriodoCafeteria,
@@ -84,6 +85,30 @@ def seed(db: Session | None = None) -> None:
             else:
                 tipo.hora_inicio = inicio
                 tipo.hora_fin = fin
+
+        sesion.flush()
+        for cafeteria in sesion.query(Cafeteria).filter(Cafeteria.nombre.in_(CAFETERIAS)).all():
+            for nombre, (inicio, fin) in HORARIOS.items():
+                tipo = (
+                    sesion.query(TipoServicio)
+                    .filter(TipoServicio.nombre == nombre)
+                    .first()
+                )
+                if tipo is None:
+                    continue
+                horario = sesion.get(HorarioCafeteria, (cafeteria.id, tipo.id))
+                if horario is None:
+                    sesion.add(
+                        HorarioCafeteria(
+                            cafeteria_id=cafeteria.id,
+                            tipo_servicio_id=tipo.id,
+                            hora_inicio=inicio,
+                            hora_fin=fin,
+                        )
+                    )
+                else:
+                    horario.hora_inicio = inicio
+                    horario.hora_fin = fin
 
         superadmin = (
             sesion.query(Usuario)

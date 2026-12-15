@@ -1,0 +1,32 @@
+meta {
+  name: Actualizar horario de cafetería
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/api/cafeterias/{{cafeteriaId}}/horarios/{{tipoServicioId}}
+  body: json
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "hora_inicio": "{{horarioHoraInicio}}",
+    "hora_fin": "{{horarioHoraFin}}"
+  }
+}
+
+tests {
+  test("Actualizar horario devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("El horario conserva los valores enviados", function() {
+    expect(res.getBody().hora_inicio).to.equal(bru.getVar("horarioHoraInicio"));
+    expect(res.getBody().hora_fin).to.equal(bru.getVar("horarioHoraFin"));
+  });
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Generar faltas del día
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/faltas/generar?tipo_servicio_id={{tipoServicioId}}&fecha={{fechaPrueba}}
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("Generar faltas devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Reporta faltas y alertas creadas", function() {
+    const body = res.getBody();
+    expect(body.fecha).to.be.a("string");
+    expect(body.faltas_creadas).to.be.a("number");
+    expect(body.alertas_creadas).to.be.a("number");
+    expect(body.becas_pendientes_baja).to.be.a("number");
+  });
+}

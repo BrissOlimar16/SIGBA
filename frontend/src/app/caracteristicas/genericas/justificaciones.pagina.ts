@@ -38,7 +38,8 @@ const NOMBRE_SERVICIO: Record<number, string> = {
 
 /**
  * Faltas y justificaciones. Usa `GET /api/faltas`, `POST /api/faltas/{id}/anular`,
- * `GET/POST /api/permisos` y `POST /api/permisos/{id}/autorizar` (solo superadmin).
+ * `GET/POST /api/permisos`, `POST /api/permisos/{id}/autorizar` y
+ * `POST /api/permisos/{id}/rechazar` (solo superadmin).
  */
 @Component({
   selector: 'app-justificaciones-pagina',
@@ -78,6 +79,7 @@ export class JustificacionesPagina {
   protected readonly accionError = signal<string | null>(null);
   protected readonly accionEnviando = signal(false);
   protected readonly autorizando = signal<number | null>(null);
+  protected readonly rechazando = signal<number | null>(null);
 
   private readonly becaPorId = computed(() => new Map(this.becas().map((b) => [b.id, b])));
   private readonly estudiantePorId = computed(
@@ -249,6 +251,26 @@ export class JustificacionesPagina {
       this.error.set(e instanceof ApiError ? e.detail : 'No se pudo autorizar el permiso.');
     } finally {
       this.autorizando.set(null);
+    }
+  }
+
+  protected async rechazar(permiso: PermisoOut): Promise<void> {
+    if (this.rechazando() !== null) return;
+    this.rechazando.set(permiso.id);
+    this.error.set(null);
+    this.aviso.set(null);
+    try {
+      const actualizado = await this.permisosRepo.rechazar(permiso.id);
+      this.permisos.update((lista) =>
+        lista.map((p) => (p.id === actualizado.id ? actualizado : p)),
+      );
+      this.aviso.set(MENSAJES.faltas.rechazadoOk);
+      const periodo = this.seleccionado();
+      if (periodo) this.faltas.set(await this.faltasRepo.listar({ periodo_id: periodo }));
+    } catch (e) {
+      this.error.set(e instanceof ApiError ? e.detail : 'No se pudo rechazar el permiso.');
+    } finally {
+      this.rechazando.set(null);
     }
   }
 }

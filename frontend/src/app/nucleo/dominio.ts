@@ -18,6 +18,23 @@ export interface UsuarioOut {
   activo: boolean;
 }
 
+export interface UsuarioCreate {
+  username: string;
+  password: string;
+  nombre: string;
+  rol: Rol;
+  cafeteria_id?: number | null;
+  activo?: boolean;
+}
+
+export interface UsuarioUpdate {
+  password?: string;
+  nombre?: string;
+  rol?: Rol;
+  cafeteria_id?: number | null;
+  activo?: boolean;
+}
+
 export interface LoginRequest {
   username: string;
   password: string;
@@ -172,6 +189,15 @@ export interface Periodo {
   max_faltas: number;
   umbral_alerta: number;
   activo: boolean;
+  cerrado_en: string | null;
+}
+
+export interface PeriodoCreate {
+  nombre: string;
+  fecha_inicio: string;
+  fecha_fin: string;
+  max_faltas?: number;
+  umbral_alerta?: number;
 }
 
 export interface Parcial {
@@ -182,12 +208,59 @@ export interface Parcial {
   fecha_fin: string;
 }
 
+export interface ParcialCreate {
+  numero: number;
+  fecha_inicio: string;
+  fecha_fin: string;
+}
+
+export interface ParcialUpdate {
+  numero?: number;
+  fecha_inicio?: string;
+  fecha_fin?: string;
+}
+
+export interface PeriodoUpdate {
+  nombre?: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
+  max_faltas?: number;
+  umbral_alerta?: number;
+}
+
+export interface ResumenCierrePeriodo {
+  periodo_id: number;
+  periodo_nombre: string;
+  becas_finalizadas: number;
+  alertas_atendidas: number;
+  lista_espera_descartada: number;
+}
+
+export interface ActivacionPeriodo {
+  periodo: Periodo;
+  cierre_anterior: ResumenCierrePeriodo | null;
+}
+
+export interface HorarioCafeteria {
+  cafeteria_id: number;
+  tipo_servicio_id: number;
+  hora_inicio: string;
+  hora_fin: string;
+}
+
 export interface DiaInhabil {
   id: number;
   periodo_id: number;
   fecha_inicio: string;
   fecha_fin: string;
   motivo: string | null;
+}
+
+export interface DiaInhabilCreate {
+  periodo_id: number;
+  fecha_inicio: string;
+  fecha_fin: string;
+  motivo?: string | null;
 }
 
 export interface PeriodoCafeteria {
@@ -207,6 +280,7 @@ export interface Beca {
   estatus: EstatusBeca;
   fecha_activacion: string | null;
   fecha_cancelacion: string | null;
+  fecha_finalizacion: string | null;
   motivo: string | null;
 }
 
@@ -224,6 +298,7 @@ export interface BecaReasignarRequest {
 
 /** Filtros de `GET /api/becas`. */
 export interface FiltroBecas {
+  estudiante_id?: number;
   periodo_id?: number;
   cafeteria_id?: number;
   estatus?: EstatusBeca;
@@ -319,6 +394,15 @@ export interface Auditoria {
   creado_en: string;
 }
 
+export interface FiltroAuditoria {
+  usuario_id?: number;
+  entidad?: string;
+  accion?: string;
+  fecha_desde?: string;
+  fecha_hasta?: string;
+  limite?: number;
+}
+
 // ---------- Facial / asistencia ----------
 export type ResultadoVerificacion = 'exitoso' | 'fallido' | 'no_encontrado' | 'duplicado';
 export type MetodoIdentificacion = 'credencial' | 'matricula_manual' | 'rostro';
@@ -342,6 +426,25 @@ export interface Asistencia {
   metodo_identificacion: MetodoIdentificacion;
   origen: OrigenAsistencia;
   motivo: string | null;
+}
+
+export interface IntentoVerificacion {
+  id: number;
+  estudiante_id: number | null;
+  cafeteria_id: number;
+  fecha_hora: string;
+  resultado: ResultadoVerificacion;
+  similitud: number | null;
+  motivo: string | null;
+}
+
+export interface FiltroIntentos {
+  estudiante_id?: number;
+  cafeteria_id?: number;
+  resultado?: ResultadoVerificacion;
+  fecha_desde?: string;
+  fecha_hasta?: string;
+  limite?: number;
 }
 
 export interface RegistroAsistencia {

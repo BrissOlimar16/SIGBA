@@ -99,8 +99,11 @@
           }
         </div>
         <div class="m-4 rounded-lg bg-info-tinte p-3 text-xs leading-relaxed text-info-texto">
-          <span class="font-bold">i</span
-          ><span class="ml-2">{{ MENSAJES.inicio.intentosPendiente }}</span>
+          <span class="font-bold">{{ intentosFallidosHoy() }}</span>
+          <span class="ml-2">{{ MENSAJES.inicio.intentosHoy }}.</span>
+          <a class="ml-1 font-bold underline" routerLink="/admin/casos">{{
+            MENSAJES.inicio.verCasos
+          }}</a>
         </div>
       </app-panel>
     </section>

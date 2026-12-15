@@ -1,0 +1,27 @@
+meta {
+  name: Intentos de verificación
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/asistencia/intentos?resultado=fallido&limite=20
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const intentos = res.getBody();
+    if (intentos.length > 0) bru.setVar("intentoId", intentos[0].id);
+  }
+}
+
+tests {
+  test("Intentos devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.an("array");
+  });
+}

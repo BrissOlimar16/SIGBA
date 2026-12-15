@@ -25,13 +25,11 @@ import {
   Cafeteria,
   CredencialResuelta,
   MetodoIdentificacion,
-  ResultadoVerificacion,
 } from '@nucleo/dominio';
 import {
   ASISTENCIA_REPOSITORY,
   CAFETERIAS_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
-  FACIAL_REPOSITORY,
   TIPOS_SERVICIO_REPOSITORY,
 } from '@nucleo/repositorios';
 import { dataUrlABlob } from '@nucleo/multipart';
@@ -238,7 +236,6 @@ export class TerminalPagina {
   private readonly router = inject(Router);
   private readonly estudiantes = inject(ESTUDIANTES_REPOSITORY);
   private readonly asistencia = inject(ASISTENCIA_REPOSITORY);
-  private readonly facial = inject(FACIAL_REPOSITORY);
   private readonly cafeteriasRepo = inject(CAFETERIAS_REPOSITORY);
   private readonly tiposServicioRepo = inject(TIPOS_SERVICIO_REPOSITORY);
   private readonly entradaCodigo = viewChild<ElementRef<HTMLInputElement>>('entradaCodigo');
@@ -281,9 +278,12 @@ export class TerminalPagina {
     this.latenciaMs.set(null);
     this.estadoFacial.set('omitido');
     try {
-      const resuelta = await this.estudiantes.resolverCredencial(valor);
+      const resuelta = await this.estudiantes.resolverCredencial(
+        valor,
+        this.cafeteriaParaEnvio(),
+      );
       if (!this.destruido) {
-        if (!this.esCafeteria() && resuelta.cafeteria_id !== null)
+        if (!this.esCafeteria() && this.cafeteriaId() === null && resuelta.cafeteria_id !== null)
           this.cafeteriaId.set(resuelta.cafeteria_id);
         this.credencial.set(resuelta);
       }
@@ -336,27 +336,30 @@ export class TerminalPagina {
   protected async confirmar(): Promise<void> {
     const resuelta = this.credencial();
     if (!resuelta || this.registrando()) return;
+    const captura = this.capturar();
+    if (this.destruido || !captura.continuar) {
+      if (captura.ofrecerContingencia) {
+        if (this.permitirContingencia()) this.contingencia.set(true);
+        else this.finalizar('rechazo', MENSAJES.facial.sinCamara);
+      }
+      return;
+    }
+
     this.registrando.set(true);
     this.errorResolucion.set(null);
+    this.estadoFacial.set(captura.metodo === 'rostro' ? 'validando' : 'omitido');
+    const inicio = performance.now();
     try {
-      const verificacion = await this.verificar(resuelta);
-      if (this.destruido || !verificacion.continuar) {
-        if (verificacion.ofrecerContingencia) {
-          if (this.permitirContingencia()) this.contingencia.set(true);
-          else this.finalizar('rechazo', MENSAJES.facial.sinCamara);
-        }
-        return;
-      }
-
       await this.asistencia.registrar({
         estudiante_id: resuelta.estudiante_id,
         tipo_servicio_id: this.idServicio(),
         cafeteria_id: this.cafeteriaParaEnvio(),
-        metodo: verificacion.metodo,
-        imagen: verificacion.fotograma ? dataUrlABlob(verificacion.fotograma) : null,
+        metodo: captura.metodo,
+        imagen: captura.fotograma ? dataUrlABlob(captura.fotograma) : null,
         codigo_lector: resuelta.codigo_lector,
       });
-      if (!this.destruido)
+      if (!this.destruido) {
+        if (captura.metodo === 'rostro') this.estadoFacial.set('validado');
         this.finalizar(
           'aprobado',
           `${resuelta.nombre_completo} · ${
@@ -365,20 +368,28 @@ export class TerminalPagina {
               : MENSAJES.terminal.comidaRegistrada
           }`,
         );
+      }
     } catch (e) {
       if (!this.destruido) {
-        this.estadoFacial.set('error');
         if (e instanceof ApiError && e.status === 409) {
+          this.estadoFacial.set('error');
           this.finalizar(
             'aviso',
             esDuplicado(e) ? MENSAJES.terminal.asistenciaDuplicada : e.detail,
           );
+        } else if (e instanceof ApiError && e.status === 422 && captura.metodo === 'rostro') {
+          this.estadoFacial.set('fallido');
+          this.finalizar('rechazo', detallePorError(e));
         } else {
+          this.estadoFacial.set('error');
           this.errorResolucion.set(detallePorError(e));
         }
       }
     } finally {
-      if (!this.destruido) this.registrando.set(false);
+      if (!this.destruido) {
+        this.latenciaMs.set(Math.round(performance.now() - inicio));
+        this.registrando.set(false);
+      }
     }
   }
 
@@ -481,7 +492,7 @@ export class TerminalPagina {
     await this.router.navigate(['/login']);
   }
 
-  private async verificar(resuelta: CredencialResuelta): Promise<ResultadoValidacion> {
+  private capturar(): ResultadoValidacion {
     const sinCamara: ResultadoValidacion = {
       continuar: false,
       fotograma: null,
@@ -506,32 +517,7 @@ export class TerminalPagina {
       return sinCamara;
     }
 
-    this.estadoFacial.set('validando');
-    const inicio = performance.now();
-    let resultado: ResultadoVerificacion;
-    try {
-      resultado = await this.facial.validar({
-        codigo_lector: resuelta.codigo_lector,
-        estudiante_id: resuelta.estudiante_id,
-        fotograma,
-      });
-    } finally {
-      this.latenciaMs.set(Math.round(performance.now() - inicio));
-    }
-    if (this.destruido) return { ...sinCamara, ofrecerContingencia: false };
-
-    if (resultado === 'exitoso') {
-      this.estadoFacial.set('validado');
-      return { continuar: true, fotograma, metodo: 'rostro', ofrecerContingencia: false };
-    }
-    if (resultado === 'duplicado') {
-      this.estadoFacial.set('validado');
-      this.finalizar('aviso', MENSAJES.terminal.asistenciaDuplicada);
-      return { ...sinCamara, ofrecerContingencia: false };
-    }
-    this.estadoFacial.set('fallido');
-    this.finalizar('rechazo', MENSAJES.facial.fallido);
-    return { ...sinCamara, ofrecerContingencia: false };
+    return { continuar: true, fotograma, metodo: 'rostro', ofrecerContingencia: false };
   }
 
   private finalizar(clave: ClaveEstado, detalle: string): void {

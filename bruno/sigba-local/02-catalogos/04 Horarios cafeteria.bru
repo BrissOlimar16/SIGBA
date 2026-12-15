@@ -1,0 +1,38 @@
+meta {
+  name: Horarios de la cafetería
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/cafeterias/{{cafeteriaId}}/horarios
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+scripts {
+  post-response {
+    const horarios = res.getBody();
+    if (horarios.length > 0) {
+      bru.setVar("tipoServicioId", horarios[0].tipo_servicio_id);
+      bru.setVar("horarioHoraInicio", horarios[0].hora_inicio);
+      bru.setVar("horarioHoraFin", horarios[0].hora_fin);
+    }
+  }
+}
+
+tests {
+  test("Horarios por cafetería devuelve 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.an("array");
+  });
+
+  test("Cada horario tiene tipo de servicio y horas", function() {
+    const horario = res.getBody()[0];
+    expect(horario.tipo_servicio_id).to.be.a("number");
+    expect(horario.hora_inicio).to.match(/^\d{2}:\d{2}$/);
+    expect(horario.hora_fin).to.match(/^\d{2}:\d{2}$/);
+  });
+}

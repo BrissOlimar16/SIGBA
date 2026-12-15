@@ -4,7 +4,7 @@ import { MENSAJES } from '@nucleo/mensajes.es';
 import { ReportesPagina } from './reportes.pagina';
 
 describe('ReportesPagina', () => {
-  it('agrega métricas reales del periodo y marca los intentos como pendientes', async () => {
+  it('agrega métricas reales del periodo e intentos fallidos', async () => {
     TestBed.configureTestingModule({
       imports: [ReportesPagina],
       providers: [...provideMockData()],
@@ -15,7 +15,8 @@ describe('ReportesPagina', () => {
 
     const texto = fixture.nativeElement.textContent as string;
     expect(texto).toContain(MENSAJES.reportes.entregasPeriodo);
-    expect(texto).toContain(MENSAJES.reportes.intentosPendiente);
+    expect(texto).toContain(MENSAJES.reportes.intentosFallidos);
+    expect(texto).not.toContain(MENSAJES.reportes.intentosPendiente);
     expect(texto).toContain('Cafetería 1');
   });
 });

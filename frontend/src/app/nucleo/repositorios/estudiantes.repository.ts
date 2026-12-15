@@ -24,7 +24,7 @@ export interface EstudiantesRepository {
   darBaja(id: number, datos: BajaRequest): Promise<EstudianteOut>;
   reactivar(id: number): Promise<EstudianteOut>;
   registrarCredencial(id: number, datos: CredencialCreate): Promise<EstudianteOut>;
-  resolverCredencial(codigo: string): Promise<CredencialResuelta>;
+  resolverCredencial(codigo: string, cafeteriaId?: number): Promise<CredencialResuelta>;
   registrarConsentimiento(id: number, datos: ConsentimientoCreate): Promise<ConsentimientoOut>;
   obtenerConsentimiento(id: number): Promise<ConsentimientoOut>;
   buscarExternos(filtros?: {

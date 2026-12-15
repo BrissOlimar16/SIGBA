@@ -15,6 +15,7 @@ import {
   Cafeteria,
   EstudianteOut,
   FaltaOut,
+  IntentoVerificacion,
   Periodo,
   PeriodoCafeteria,
 } from '@nucleo/dominio';
@@ -24,6 +25,7 @@ import {
   CAFETERIAS_REPOSITORY,
   ESTUDIANTES_REPOSITORY,
   FALTAS_REPOSITORY,
+  INTENTOS_REPOSITORY,
   PERIODOS_REPOSITORY,
 } from '@nucleo/repositorios';
 
@@ -70,6 +72,7 @@ export class InicioPagina {
   private readonly faltasRepo = inject(FALTAS_REPOSITORY);
   private readonly estudiantesRepo = inject(ESTUDIANTES_REPOSITORY);
   private readonly asistenciaRepo = inject(ASISTENCIA_REPOSITORY);
+  private readonly intentosRepo = inject(INTENTOS_REPOSITORY);
 
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -79,6 +82,7 @@ export class InicioPagina {
   protected readonly faltas = signal<FaltaOut[]>([]);
   protected readonly estudiantes = signal<EstudianteOut[]>([]);
   protected readonly asistencia = signal<Asistencia[]>([]);
+  protected readonly intentos = signal<IntentoVerificacion[]>([]);
   protected readonly cupos = signal<PeriodoCafeteria[]>([]);
   protected readonly servicio = signal<1 | 2>(1);
 
@@ -94,6 +98,9 @@ export class InicioPagina {
   private readonly faltasVigentes = computed(() => this.faltas().filter((f) => !f.anulada));
   private readonly asistenciaHoy = computed(() =>
     this.asistencia().filter((a) => a.fecha === this.hoy && this.becaPorId().has(a.beca_id)),
+  );
+  protected readonly intentosFallidosHoy = computed(
+    () => this.intentos().filter((intento) => intento.resultado !== 'exitoso').length,
   );
 
   protected readonly alumnosRiesgo = computed(() => {
@@ -209,16 +216,22 @@ export class InicioPagina {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      const [periodo, cafeterias, estudiantes, asistencia] = await Promise.all([
+      const [periodo, cafeterias, estudiantes, asistencia, intentos] = await Promise.all([
         this.periodosRepo.periodoActivo(),
         this.cafeteriasRepo.listar(true),
         this.estudiantesRepo.listar(),
         this.asistenciaRepo.listar({ fecha: this.hoy }),
+        this.intentosRepo.listar({
+          fecha_desde: this.hoy,
+          fecha_hasta: this.hoy,
+          limite: 500,
+        }),
       ]);
       this.periodo.set(periodo);
       this.cafeterias.set(cafeterias);
       this.estudiantes.set(estudiantes);
       this.asistencia.set(asistencia);
+      this.intentos.set(intentos);
       if (periodo) {
         const [becas, faltas, cupos] = await Promise.all([
           this.becasRepo.listar({ periodo_id: periodo.id }),
